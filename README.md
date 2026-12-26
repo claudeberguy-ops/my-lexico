@@ -61,3 +61,7 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 `term`, `meaning`, `sentence`, `collocations`, `anki`) e `texts`
 (`title`, `text`, `newWords`, `anki`). Itens de kanji podem ter `reading`
 (leitura em hiragana).
+
+## Versão
+
+Versão atual: **v2.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
