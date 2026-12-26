@@ -36,13 +36,38 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
   play/pausa, avançar e ant./próx. O áudio é a leitura do próprio aparelho
   (`speechSynthesis`, en-US / ja-JP).
 
+## Inserir informações manualmente (v4.0)
+
+Dá para escrever direto no site, sem mexer na planilha:
+
+- **Adicionar:** botão **+ Adicionar** no topo de qualquer categoria e
+  **+ Novo texto** em Texto com áudio. O formulário é uma folha pautada com
+  os mesmos campos da planilha (palavra/item, significado PT, frase,
+  collocations no inglês, leitura no Kanji, significado da frase no japonês,
+  "Está no Anki"). Item repetido na mesma categoria é recusado, e a ordem
+  (alfabética no inglês, gojūon no japonês) se mantém sozinha.
+- **Editar / Apagar:** botões na tela do item ou do texto (apagar pede
+  confirmação).
+- **Onde fica salvo:** no próprio aparelho (`localStorage` do navegador).
+  Na primeira abertura o site carrega o `data.json`; depois, as inserções
+  manuais têm prioridade e continuam lá ao fechar e reabrir. Atenção: é por
+  aparelho/navegador — limpar os dados do navegador apaga as inserções.
+- **Exportar / Importar / Restaurar:** na tela do menu (a da bolinha), embaixo:
+  - **Exportar data.json** baixa um arquivo com os dados atuais — é ele que
+    se manda para a planilha/GitHub para sincronizar;
+  - **Importar data.json** carrega um arquivo `data.json` (ex.: o atualizado
+    a partir da planilha) e passa a usar esses dados;
+  - **Restaurar original** descarta as inserções locais e volta aos dados do
+    `data.json` publicado.
+
+
 ## Estrutura
 
 | Arquivo      | O que é                                            |
 |--------------|----------------------------------------------------|
 | `index.html` | Página única do site                               |
 | `style.css`  | Visual de caderno (capa, espiral, folhas, tabs), passada de folha, responsivo |
-| `app.js`     | Navegação entre telas e player de áudio            |
+| `app.js`     | Navegação, player de áudio e inserção manual       |
 | `data.json`  | Dados vindos das planilhas (inglês e japonês)      |
 | `README.md`  | Este arquivo                                       |
 
@@ -69,4 +94,4 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v3.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v4.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.

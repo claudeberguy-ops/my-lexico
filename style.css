@@ -207,3 +207,50 @@ svg.ic.fill{fill:currentColor;stroke:none}
 .player-btns button:disabled{opacity:.32;cursor:default}
 .play-btn{font-size:1.15rem;background:linear-gradient(180deg,#e87c33,#cf5c14)!important;
   border-color:#ffb37e!important;color:#fff!important;padding:10px 26px!important}
+
+/* ---------- inserção manual (v4.0) ---------- */
+.add-btn{display:inline-flex;align-items:center;gap:7px;font-family:var(--hand);font-weight:700;
+  font-size:1.02rem;color:#fff;background:linear-gradient(180deg,#2a8a5c,#1e7d4f);
+  padding:8px 20px;border-radius:999px;border:2px solid #7fd3a8;
+  box-shadow:0 5px 13px rgba(0,0,0,.28);margin-left:auto}
+.add-btn:hover{transform:translateY(-2px) rotate(-.6deg)}
+.item-tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.item-tools button{display:inline-flex;align-items:center;gap:7px;font-family:var(--hand);font-weight:700;
+  padding:7px 17px;border:2px solid var(--ink);border-radius:999px;background:#fff;
+  box-shadow:0 3px 8px rgba(0,0,0,.16)}
+.item-tools button:hover{transform:rotate(-1deg);color:var(--blue);border-color:var(--blue)}
+.item-tools button.danger:hover{color:var(--red);border-color:var(--red)}
+.sentence-meaning{font-size:1.08rem;line-height:1.6;color:#3c4353;margin-top:-6px}
+.entry-form{max-width:640px;margin:16px auto 0;display:flex;flex-direction:column;gap:6px}
+.f-field{display:flex;flex-direction:column;gap:3px}
+.f-label{font-family:var(--hand);font-weight:700;font-size:1.06rem;color:#14213d;
+  background:linear-gradient(transparent 62%,var(--marker) 62%,var(--marker) 95%,transparent 95%);
+  align-self:flex-start;padding:0 8px;transform:rotate(-.5deg)}
+.f-hint{font-size:.86rem;font-style:italic;color:#5a6274}
+.entry-form input[type="text"],.entry-form input:not([type]),.entry-form textarea{
+  font:inherit;font-size:1.12rem;color:var(--ink);background:rgba(255,255,255,.72);
+  border:none;border-bottom:2.5px solid var(--blue);border-radius:6px 6px 0 0;
+  padding:8px 10px;width:100%;line-height:1.55}
+.entry-form textarea{resize:vertical;min-height:2.6em}
+.entry-form input:focus,.entry-form textarea:focus{outline:none;background:#fff;
+  border-bottom-color:var(--orange);box-shadow:0 4px 10px rgba(0,0,0,.12)}
+.f-check{display:inline-flex;align-items:center;gap:10px;font-family:var(--hand);font-weight:700;
+  font-size:1.06rem;margin-top:8px;cursor:pointer;align-self:flex-start;
+  border:2px solid var(--ink);border-radius:999px;padding:7px 18px 7px 13px;background:#fff}
+.f-check input{width:20px;height:20px;accent-color:var(--green)}
+.f-error{color:var(--red);font-weight:700;line-height:1.5;margin:8px 0 0}
+.f-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.save-btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--hand);font-weight:700;
+  font-size:1.18rem;color:#fff;background:linear-gradient(180deg,#e87c33,#cf5c14);
+  padding:11px 28px;border-radius:999px;border:2px solid #ffb37e;
+  box-shadow:0 7px 17px rgba(0,0,0,.35)}
+.save-btn:hover{transform:translateY(-2px) rotate(-.6deg)}
+.cancel-btn{font-family:var(--hand);font-weight:700;font-size:1.05rem;padding:10px 24px;
+  border:2px solid var(--ink);border-radius:999px;background:#fff}
+.data-tools{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.data-tools button{display:inline-flex;align-items:center;gap:7px;font-family:Verdana,Geneva,sans-serif;
+  font-size:.78rem;font-weight:700;padding:8px 15px;border:2px solid var(--ink);
+  border-radius:999px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.16)}
+.data-tools button:hover{color:var(--blue);border-color:var(--blue);transform:rotate(-.8deg)}
+.dt-msg{flex-basis:100%;text-align:center;color:var(--red);font-size:.9rem;min-height:1.2em}
+@media(max-width:560px){.add-btn{margin-left:0}.f-actions button{flex:1;justify-content:center}}

@@ -3,6 +3,31 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v4.0 — 2026-12-26
+
+Sistema de inserção manual de informações pelo próprio site.
+
+- Botão **+ Adicionar** em todas as categorias (inglês: Palavras soltas,
+  Collocations, Chunks, Phrasal verbs, Idioms; japonês: Hiragana, Katakana,
+  Kanji, Expressões) e **+ Novo texto** em Texto com áudio, nos dois idiomas.
+- Formulário em folha pautada, no mesmo design caderno da v3.0, com os
+  mesmos campos das planilhas: palavra/item, significado (PT), frase simples
+  (frase de exemplo no japonês), collocations no inglês, leitura em hiragana
+  no Kanji, significado da frase no japonês e "Está no Anki" sim/não.
+  Textos: título, texto, palavras novas e Anki.
+- **Editar** e **Apagar** item/texto direto na tela dele (com confirmação
+  antes de apagar). Item repetido na mesma categoria é recusado.
+- A ordem se mantém sozinha: inglês em ordem alfabética, japonês em ordem
+  gojūon (kanji ordenado pela leitura).
+- Persistência no aparelho (`localStorage`): na primeira abertura carrega o
+  `data.json`; o que for inserido/editado manualmente fica salvo no aparelho
+  e tem prioridade nas próximas aberturas.
+- Na tela do menu (bolinha): **Exportar data.json** (baixa os dados atuais),
+  **Importar data.json** (carrega um arquivo) e **Restaurar original**
+  (volta aos dados do `data.json` publicado, apagando as inserções locais) —
+  para sincronizar com a planilha e o GitHub.
+- Nenhuma seção nova de conteúdo; todas as funcionalidades da v3.0 mantidas.
+
 ## v3.0 — 2026-12-26
 
 Design de caderno de verdade (pegada unissex, mais masculina: capa escura,
