@@ -18,11 +18,16 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
 
 ## As telas
 
-- **Primeira tela:** botão grande **My Lexico** sobre fundo de caderno pautado,
-  "By Berg" e a explicação do dicionário pessoal.
-- Clicou → escolhe o idioma (**Inglês** ou **Japonês**) → o título encolhe e vira
-  uma **bolinha preta com setinhas** para as categorias. A opção sob o dedo/mouse
-  fica colorida e com contorno.
+- **Primeira tela:** a **capa do caderno de diário** — capa dura escura
+  (azul-marinho/grafite) com espiral, elástico e etiqueta pautada com
+  **My Lexico** em lettering, "By Berg" e a explicação do dicionário pessoal.
+- Clicou em **Abrir o caderno** → a capa vira com animação de passada de folha →
+  escolhe o idioma (**Inglês** ou **Japonês**) → **bolinha preta com setinhas**
+  coloridas para as categorias. A opção sob o dedo/mouse fica destacada com
+  marca-texto e contorno.
+- As páginas internas são folhas pautadas de caderno, com títulos em lettering,
+  destaques de marca-texto e **sticky tabs coloridas** na lateral para trocar
+  de categoria sem voltar ao menu. Toda navegação tem passada de folha.
 - **Tela de categoria:** lista em ordem alfabética (japonês: gojūon) com índice de
   letrinhas clicável, item selecionado **circulado** no centro, significado em
   português, frase simples e collocations.
@@ -36,7 +41,7 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
 | Arquivo      | O que é                                            |
 |--------------|----------------------------------------------------|
 | `index.html` | Página única do site                               |
-| `style.css`  | Visual de caderno pautado, animações, responsivo   |
+| `style.css`  | Visual de caderno (capa, espiral, folhas, tabs), passada de folha, responsivo |
 | `app.js`     | Navegação entre telas e player de áudio            |
 | `data.json`  | Dados vindos das planilhas (inglês e japonês)      |
 | `README.md`  | Este arquivo                                       |
@@ -64,4 +69,4 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v2.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v3.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.

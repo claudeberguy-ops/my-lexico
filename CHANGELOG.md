@@ -3,6 +3,27 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v3.0 — 2026-12-26
+
+Design de caderno de verdade (pegada unissex, mais masculina: capa escura,
+cores fortes e sóbrias, nada de rosa/pastel).
+
+- Primeira tela vira a capa do caderno de diário: capa dura azul-marinho/
+  grafite com espiral na lateral, elástico, etiqueta pautada com "My Lexico"
+  em lettering, "By Berg", explicação do dicionário pessoal e botão
+  "Abrir o caderno".
+- Animação de passada de folha (page flip 3D) ao abrir a capa e ao navegar
+  entre as telas e categorias.
+- Páginas internas pautadas como folha de caderno (margem vermelha, espiral),
+  títulos em lettering com marca-texto, palavra e significado destacados
+  com efeito marca-texto, palavras novas do texto grifadas.
+- Sticky tabs coloridas na lateral direita para navegar entre as categorias
+  sem voltar ao menu.
+- Ícones SVG e botões redesenhados (abrir, voltar, play/pausa, avançar,
+  ant./próx.); player de áudio em barra escura.
+- Menu da bolinha com setinhas coloridas por categoria.
+- Nenhuma seção nova; todas as funcionalidades e dados da v2.0 mantidos.
+
 ## v2.0 — 2026-12-26
 
 Primeira versão publicada do My Lexico.

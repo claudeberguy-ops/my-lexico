@@ -22,32 +22,89 @@ const GOJUON_ROWS = {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+
+const ICON = {
+  back: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  book: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
+  play: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  pause: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4.4" height="15" rx="1"/><rect x="13.6" y="4.5" width="4.4" height="15" rx="1"/></svg>',
+  fwd: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5v13l9-6.5z"/><rect x="15.5" y="5" width="3.4" height="14" rx="1"/></svg>',
+  prev: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>',
+  next: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>',
+  phones: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.4" height="7" rx="2"/><rect x="16.6" y="14" width="4.4" height="7" rx="2"/></svg>',
+  pen: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>'
+};
+const TAB_COLORS = ['#1f5fa8', '#e06c1f', '#1e7d4f', '#c0392b', '#0f766e', '#5b3a8e'];
+
+function spiral() { return '<div class="spiral" aria-hidden="true"></div>'; }
+
+/* sticky tabs coloridas de navegação entre as categorias */
+function tabsNav(activeId) {
+  const cats = DATA.languages[lang].categories;
+  return `<nav class="tabs" aria-label="Categorias">${cats.map((c, i) =>
+    `<button data-tab="${esc(c.id)}" class="${c.id === activeId ? 'sel' : ''}"
+       style="background:${TAB_COLORS[i % TAB_COLORS.length]}">${esc(c.title)}</button>`).join('')}</nav>`;
+}
+function bindTabs() {
+  app.querySelectorAll('[data-tab]').forEach(b =>
+    b.addEventListener('click', () => {
+      const cat = DATA.languages[lang].categories.find(c => c.id === b.dataset.tab);
+      cat.type === 'texts' ? showText() : showCategory(cat);
+    }));
+}
+function setPlayBtn(icon, label) {
+  const btn = document.getElementById('play');
+  if (btn) btn.innerHTML = `${ICON[icon]} ${label}`;
+}
+
 function stopAudio() {
   if (player?.timer) clearInterval(player.timer);
   player = null;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
-/* ---------- primeira tela ---------- */
+/* ---------- primeira tela: capa do caderno ---------- */
 function showHome(choosing = false) {
   stopAudio(); lang = null;
+  if (!choosing) {
+    app.innerHTML = `
+    <div class="book">${spiral()}
+      <section class="cover" id="cover">
+        <div class="cover-inner">
+          <div class="cover-kicker">Caderno de estudos</div>
+          <div class="cover-label">
+            <h1>My Lexico</h1>
+            <div class="sub">meu dicionário pessoal</div>
+          </div>
+          <div class="by">By Berg</div>
+          <p class="about">Um dicionário pessoal, um caderno de estudos de inglês e japonês:
+          palavras, collocations, chunks, phrasal verbs, idioms e textos com áudio —
+          tudo que eu vou aprendendo, guardado num lugar só.</p>
+          <button class="open-btn" id="open">${ICON.book} Abrir o caderno</button>
+          <div class="cover-stripes" aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
+      </section>
+    </div>`;
+    document.getElementById('open').addEventListener('click', () => {
+      document.getElementById('cover').classList.add('opening');
+      setTimeout(() => showHome(true), 660);
+    });
+    return;
+  }
   app.innerHTML = `
-    <section class="home">
-      <button class="logo-btn" id="logo" aria-label="Abrir o My Lexico">My Lexico</button>
-      <div class="by">By Berg</div>
-      <p class="about">Um dicionário pessoal, um caderno de estudos de inglês e japonês:
-      palavras, collocations, chunks, phrasal verbs, idioms e textos com áudio —
-      tudo que eu vou aprendendo, guardado num lugar só.</p>
-      ${choosing ? `<div class="lang-choice" role="group" aria-label="Escolher idioma">
-        <button data-lang="en">Inglês</button>
-        <button data-lang="ja">Japonês</button>
-      </div>` : ''}
-    </section>`;
-  document.getElementById('logo').addEventListener('click', e => {
-    if (choosing) return;
-    e.currentTarget.classList.add('shrink');
-    setTimeout(() => showHome(true), 430);
-  });
+    <div class="book">${spiral()}
+      <section class="page flip">
+        <div class="home">
+          <h1>My Lexico</h1>
+          <div class="by">By Berg</div>
+          <p class="about">Escolhe o idioma pra começar a folhear:</p>
+          <div class="lang-choice" role="group" aria-label="Escolher idioma">
+            <button data-lang="en">${ICON.pen} Inglês</button>
+            <button data-lang="ja">${ICON.pen} Japonês</button>
+          </div>
+        </div>
+      </section>
+    </div>`;
   app.querySelectorAll('[data-lang]').forEach(b =>
     b.addEventListener('click', () => { lang = b.dataset.lang; textIndex = 0; showMenu(); }));
 }
@@ -64,15 +121,19 @@ function showMenu() {
     const top = rows === 1 ? 50 : 22 + row * (56 / (rows - 1 || 1));
     const left = side === 'left' ? 26 : 74;
     return `<button class="menu-item ${side}" data-cat="${esc(c.id)}"
-      style="left:${left}%;top:${top}%;animation-delay:${i * 70}ms">${esc(c.title)}</button>`;
+      style="left:${left}%;top:${top}%;animation-delay:${i * 70}ms;color:${TAB_COLORS[i % TAB_COLORS.length]}">${esc(c.title)}</button>`;
   }).join('');
   app.innerHTML = `
-    <section class="menu">
-      <div class="menu-title">${esc(L.label)}</div>
-      <div class="dot" aria-hidden="true"></div>
-      <nav class="menu-list" aria-label="Categorias">${items}</nav>
+    <div class="book">${spiral()}
+    <section class="page flip">
+      <button class="back" id="back">${ICON.back} voltar</button>
+      <div class="menu">
+        <div class="menu-title">${esc(L.label)}</div>
+        <div class="dot" aria-hidden="true"></div>
+        <nav class="menu-list" aria-label="Categorias">${items}</nav>
+      </div>
     </section>
-    <button class="back" id="back">← voltar</button>`;
+    </div>`;
   document.getElementById('back').addEventListener('click', () => showHome(true));
   app.querySelectorAll('[data-cat]').forEach(b =>
     b.addEventListener('click', () => {
@@ -99,8 +160,10 @@ function showCategory(cat, letter = null, selected = null) {
   const current = visible.find(i => i.term === selected) || visible[0] || null;
 
   app.innerHTML = `
+    <div class="book">${spiral()}${tabsNav(cat.id)}
+    <section class="page flip">
     <header class="cat-head">
-      <button class="back" id="back">← menu</button>
+      <button class="back" id="back">${ICON.back} menu</button>
       <h1>${esc(cat.title)}</h1>
     </header>
     <div class="cat-grid">
@@ -116,9 +179,9 @@ function showCategory(cat, letter = null, selected = null) {
       <article class="detail">
         ${current ? `
           <div class="cat-tag">${esc(cat.title)}</div>
-          <h2>${esc(current.term)}</h2>
+          <h2><span class="hl">${esc(current.term)}</span></h2>
           ${current.reading ? `<p class="sentence">${esc(current.reading)}</p>` : ''}
-          <p class="meaning">${esc(current.meaning)}</p>
+          <p class="meaning"><span class="hl">${esc(current.meaning)}</span></p>
           ${current.sentence ? `<p class="sentence">“${esc(current.sentence)}”</p>` : ''}
           ${current.collocations?.length ? `<p class="collocs"><strong>Collocations:</strong><br>
             ${current.collocations.map(esc).join('<br>')}</p>` : ''}
@@ -126,8 +189,11 @@ function showCategory(cat, letter = null, selected = null) {
         : `<p class="empty">Ainda não tem nada aqui. Quando eu estudar e guardar
              ${lang === 'ja' ? 'palavras novas' : 'itens novos'} nas planilhas, eles aparecem nesta tela.</p>`}
       </article>
+    </div>
+    </section>
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
+  bindTabs();
   app.querySelectorAll('[data-letter]').forEach(b =>
     b.addEventListener('click', () => showCategory(cat, b.dataset.letter || null)));
   app.querySelectorAll('[data-term]').forEach(b =>
@@ -150,8 +216,10 @@ function showText() {
   const texts = L.texts || [];
   const t = texts[textIndex];
   app.innerHTML = `
+    <div class="book">${spiral()}${tabsNav('texto-com-audio')}
+    <section class="page flip">
     <header class="cat-head">
-      <button class="back" id="back">← menu</button>
+      <button class="back" id="back">${ICON.back} menu</button>
       <h1>Texto com áudio</h1>
     </header>
     ${t ? `
@@ -163,18 +231,21 @@ function showText() {
       </aside>
     </div>
     <div class="player">
-      <div class="player-title">${esc(t.title)}</div>
+      <div class="player-title">${ICON.phones} ${esc(t.title)}</div>
       <div class="progress" aria-hidden="true"><div id="bar"></div></div>
       <div class="player-btns">
-        <button id="prev" ${textIndex === 0 ? 'disabled' : ''}>ant.</button>
-        <button id="play" class="play-btn">▶ Ouvir</button>
-        <button id="fwd">avançar ⏭</button>
-        <button id="next" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>próx.</button>
+        <button id="prev" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prev} ant.</button>
+        <button id="play" class="play-btn">${ICON.play} Ouvir</button>
+        <button id="fwd">avançar ${ICON.fwd}</button>
+        <button id="next" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>próx. ${ICON.next}</button>
       </div>
     </div>`
     : `<p class="empty">Ainda não tem texto aqui. Quando eu estudar um texto novo
-       e guardar na planilha, ele aparece nesta tela com o áudio.</p>`}`;
+       e guardar na planilha, ele aparece nesta tela com o áudio.</p>`}
+    </section>
+    </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
+  bindTabs();
   if (!t) return;
   document.getElementById('prev').addEventListener('click', () => { textIndex--; showText(); });
   document.getElementById('next').addEventListener('click', () => { textIndex++; showText(); });
@@ -200,7 +271,7 @@ function speakFrom(t, sentenceIdx) {
   const speakNext = () => {
     if (!player || player.sentenceIdx >= sentences.length) {
       if (bar) bar.style.width = '100%';
-      if (btn) btn.textContent = '▶ Ouvir';
+      setPlayBtn('play', 'Ouvir');
       player = null; return;
     }
     const s = sentences[player.sentenceIdx];
@@ -220,15 +291,15 @@ function speakFrom(t, sentenceIdx) {
     };
     speechSynthesis.speak(u);
   };
-  btn.textContent = '⏸ Pausar';
+  setPlayBtn('pause', 'Pausar');
   speakNext();
 }
 
 function togglePlay(t) {
   const btn = document.getElementById('play');
   if (!player) { speakFrom(t, 0); return; }
-  if (player.paused) { speechSynthesis.resume(); player.paused = false; btn.textContent = '⏸ Pausar'; }
-  else { speechSynthesis.pause(); player.paused = true; btn.textContent = '▶ Continuar'; }
+  if (player.paused) { speechSynthesis.resume(); player.paused = false; setPlayBtn('pause', 'Pausar'); }
+  else { speechSynthesis.pause(); player.paused = true; setPlayBtn('play', 'Continuar'); }
 }
 
 function advance(t) {
