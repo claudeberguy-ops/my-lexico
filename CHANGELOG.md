@@ -3,6 +3,14 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.9 — 2026-12-26
+
+- **Contraste das letras recortadas**: nos quadradinhos pretos/escuros a
+  letra agora é branca (antes ficava escura sobre escuro e não dava pra
+  ler); cada variante de recorte tem cor de letra explícita com
+  contraste garantido — fundo escuro, letra clara; fundo claro, letra
+  escura. Layout igual.
+
 ## v5.0.8 — 2026-12-26
 
 - **Títulos em letras recortadas de jornal** (só títulos, layout igual):

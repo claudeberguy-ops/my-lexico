@@ -511,12 +511,14 @@ svg.ic.fill{fill:currentColor;stroke:none}
   padding:.02em .14em;border-radius:2px;box-shadow:0 1px 2px rgba(20,20,40,.28);
   color:#1b1b22;text-transform:none;letter-spacing:0}
 .ransom .rl-sp{display:inline-block;width:.38em}
-.rl-0{background:#fffdf4;font-family:Georgia,'Times New Roman',serif;font-weight:800}
-.rl-1{background:#1b1b22;color:#fffdf4;font-family:Arial,Helvetica,sans-serif;font-weight:900}
-.rl-2{background:#f6c177;font-family:'Courier New',monospace;font-weight:700}
-.rl-3{background:#dbeafe;font-family:Verdana,Geneva,sans-serif;font-weight:800}
-.rl-4{background:#f9d976;font-family:Impact,'Arial Black',sans-serif;font-weight:400}
-.rl-5{background:#f3e5d8;font-family:'Palatino Linotype',Palatino,serif;font-style:italic;font-weight:700}
+/* cor explícita por variante com especificidade maior que .ransom .rl:
+   quadradinho escuro = letra branca/clara, fundo claro = letra escura */
+.ransom .rl-0{background:#fffdf4;color:#1b1b22;font-family:Georgia,'Times New Roman',serif;font-weight:800}
+.ransom .rl-1{background:#1b1b22;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-weight:900}
+.ransom .rl-2{background:#f6c177;color:#2b1600;font-family:'Courier New',monospace;font-weight:700}
+.ransom .rl-3{background:#dbeafe;color:#0b2545;font-family:Verdana,Geneva,sans-serif;font-weight:800}
+.ransom .rl-4{background:#f9d976;color:#2b1d00;font-family:Impact,'Arial Black',sans-serif;font-weight:400}
+.ransom .rl-5{background:#f3e5d8;color:#33241a;font-family:'Palatino Linotype',Palatino,serif;font-style:italic;font-weight:700}
 .ransom-cover{font-size:.82em}
 .ransom-sub{font-size:.78em}
 .ransom-by{font-size:.72em}
