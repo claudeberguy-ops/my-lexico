@@ -3,6 +3,16 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.7 — 2026-12-26
+
+- **Ícones nostálgicos das categorias no menu** (só os ícones mudam, o
+  layout fica igual): inglês — Texto com áudio fita cassete/Walkman,
+  Palavras soltas blocos ABC, Collocations balões de fala, Chunks
+  tijolinhos, Phrasal verbs livro com seta, Idioms lâmpada vintage;
+  japonês — Texto com áudio cassete, Hiragana bloco あ, Katakana bloco
+  ア, Kanji carimbo 漢, Expressões torii com balão. SVG inline desenhado
+  à mão, sem imagens externas.
+
 ## v5.0.6 — 2026-12-26
 
 Correções do teste no navegador + voltar na escolha de idioma:

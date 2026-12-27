@@ -490,12 +490,35 @@ function showHome(choosing = false) {
 }
 
 /* ---------- segunda tela: menu à mão (modelo aprovado) ---------- */
+
+/* ícones nostálgicos das categorias (SVG inline, traço à mão) — só o ícone muda, layout igual */
+const _svg=(inner)=>`<svg viewBox="0 0 56 42" aria-hidden="true" fill="none" stroke="#14206b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const _cassette=(acc)=>_svg(`<path d="M10 8.5c-4 2-6 6-5.6 11" stroke="${acc}"/><path d="M46 8.5c4 2 6 6 5.6 11" stroke="${acc}"/><rect x="3" y="17" width="6" height="10" rx="3" fill="${acc}"/><rect x="47" y="17" width="6" height="10" rx="3" fill="${acc}"/><rect x="11" y="6" width="34" height="29" rx="3" fill="#fffdf4" transform="rotate(-2 28 21)"/><rect x="16" y="11" width="24" height="11" rx="2" fill="#f6c177"/><circle cx="22" cy="16.5" r="3.4" fill="#fffdf4"/><circle cx="34" cy="16.5" r="3.4" fill="#fffdf4"/><path d="M22 13.5v6M19.5 16.5h5M34 13.5v6M31.5 16.5h5" stroke-width="1.6"/><path d="M17 35l4-7h14l4 7" fill="#dbeafe"/><circle cx="17" cy="31" r="1.4" fill="#14206b"/><circle cx="39" cy="31" r="1.4" fill="#14206b"/>`);
+const _block=(x,y,letter,fill,rot)=>`<g transform="rotate(${rot} ${x+9} ${y+9})"><rect x="${x}" y="${y}" width="18" height="18" rx="2.5" fill="${fill}"/><rect x="${x+2.6}" y="${y+2.6}" width="12.8" height="12.8" rx="1.5" stroke-width="1.5"/><text x="${x+9}" y="${y+14.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#14206b" stroke="none" font-family="'Segoe Print','Bradley Hand',cursive">${letter}</text></g>`;
+const CAT_ICON = {
+  en: {
+    'texto-com-audio': _cassette('#1c2f7a'),
+    'palavras-soltas': _svg(_block(3,16,'A','#f6c177',-6)+_block(19,6,'B','#a8e6a1',4)+_block(35,16,'C','#f9a8a8',-3)),
+    'collocations': _svg(`<path d="M8 8h27a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H20l-8 7v-7H8a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z" fill="#fffdf4" transform="rotate(-2 22 20)"/><circle cx="14" cy="18" r="2" fill="#e06c1f" stroke="none"/><circle cx="22" cy="18" r="2" fill="#1c2f7a" stroke="none"/><circle cx="30" cy="18" r="2" fill="#e06c1f" stroke="none"/><path d="M34 26h12a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-2v5l-7-5h-3" fill="#f6c177"/>`),
+    'chunks': _svg(`<g fill="#c96f4a"><rect x="5" y="8" width="21" height="9" rx="1.5"/><rect x="28" y="8" width="21" height="9" rx="1.5" fill="#b85c38"/><rect x="5" y="19" width="12" height="9" rx="1.5" fill="#b85c38"/><rect x="19" y="19" width="21" height="9" rx="1.5"/><rect x="42" y="19" width="9" height="9" rx="1.5" fill="#b85c38"/><rect x="5" y="30" width="21" height="9" rx="1.5" fill="#b85c38"/><rect x="28" y="30" width="21" height="9" rx="1.5"/></g><path d="M10 12.5h11M33 23.5h11M10 34.5h11" stroke="#fff3e0" stroke-width="1.6"/>`),
+    'phrasal-verbs': _svg(`<path d="M28 13c-5-4-13-5-20-3v24c7-2 15-1 20 3 5-4 13-5 20-3V10c-7-2-15-1-20 3z" fill="#fffdf4"/><path d="M28 13v24"/><path d="M13 16c4-1 8-.6 11 1M13 22c4-1 8-.6 11 1M32 17c3-1.6 7-2 11-1M32 23c3-1.6 7-2 11-1" stroke-width="1.6" stroke="#8a93a5"/><path d="M38 24c6-1 9-6 9-13" stroke="#e06c1f" stroke-width="3"/><path d="M41 8l6 2-2 6" stroke="#e06c1f" stroke-width="3"/>`),
+    'idioms': _svg(`<path d="M28 4a13 13 0 0 1 7.6 23.6c-1.8 1.4-2.6 3-2.8 5.4H23.2c-.2-2.4-1-4-2.8-5.4A13 13 0 0 1 28 4z" fill="#ffe58a"/><path d="M23 22l3-8 3 6 3-6 2 8" stroke="#e06c1f" stroke-width="2"/><path d="M23.5 37h9M24.5 41h7" stroke-width="3"/><path d="M10 10l-3-3M46 10l3-3M28 1V-1" stroke="#e06c1f"/>`)
+  },
+  ja: {
+    'texto-com-audio': _cassette('#b03a2e'),
+    'hiragana': _svg(_block(19,10,'あ','#f9c6d3',-4)),
+    'katakana': _svg(_block(19,10,'ア','#a9d6f5',4)),
+    'kanji': _svg(`<g transform="rotate(-5 28 21)"><rect x="15" y="4" width="26" height="34" rx="4" fill="#c0392b"/><rect x="18.5" y="7.5" width="19" height="27" rx="2.5" stroke="#fff3e0" stroke-width="1.6"/><text x="28" y="30" text-anchor="middle" font-size="21" font-weight="800" fill="#fff8ee" stroke="none">漢</text></g>`),
+    'expressoes': _svg(`<path d="M6 9c8 3 36 3 44 0l-3 6H9z" fill="#c0392b"/><path d="M11 15h34" stroke="#c0392b" stroke-width="3.4"/><path d="M16 15v23M40 15v23" stroke="#c0392b" stroke-width="4"/><path d="M16 26h24" stroke="#c0392b" stroke-width="3"/><path d="M36 30h11a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-1v4l-6-4h-4" fill="#fffdf4"/>`)
+  }
+};
+
 function showMenu() {
   stopAudio();
   const L = DATA.languages[lang];
   const cats = L.categories;
   const POS = [[23,27],[77,29],[17,52],[83,52],[24,76],[76,76]];
-  const DOODLE = {'texto-com-audio':'🎧','palavras-soltas':'💡','collocations':'💬','chunks':'🧱','phrasal-verbs':'📖','idioms':'💡','hiragana':'あ','katakana':'ア','kanji':'漢','expressoes':'✿'};
+  const DOODLE = CAT_ICON[lang] || CAT_ICON.en;
   const items = cats.map((c,i)=>{
     const [x,y]=POS[i%POS.length];
     const words=esc(c.title).split(' ');
