@@ -279,6 +279,12 @@ function showHome(choosing = false) {
         <div class="home yin-wrap">
           <h1>My Lexico</h1><div class="by">By Berg</div>
           <div class="yinyang" role="group" aria-label="Escolher idioma">
+            <svg class="yy-svg" viewBox="0 0 100 100" aria-hidden="true">
+              <path d="M50 2 A48 48 0 0 0 50 98 A24 24 0 0 1 50 50 A24 24 0 0 0 50 2 Z" fill="#1f5fa8"/>
+              <path d="M50 2 A48 48 0 0 1 50 98 A24 24 0 0 1 50 50 A24 24 0 0 0 50 2 Z" fill="#c0392b"/>
+              <circle cx="50" cy="26" r="6" fill="#c0392b"/><circle cx="50" cy="74" r="6" fill="#1f5fa8"/>
+              <circle cx="50" cy="50" r="48" fill="none" stroke="#1d2129" stroke-width="2.5"/>
+            </svg>
             <button class="yy yy-en" data-lang="en" aria-label="English"><span>${'ENGLISH'.split('').join('<br>')}</span></button>
             <button class="yy yy-ja" data-lang="ja" aria-label="Japonês"><span>日<br>本<br>語</span></button>
           </div>
@@ -293,39 +299,55 @@ function showHome(choosing = false) {
     }));
 }
 
-/* ---------- segunda tela: bolinha + setinhas ---------- */
+/* ---------- segunda tela: menu à mão (modelo aprovado) ---------- */
 function showMenu() {
   stopAudio();
   const L = DATA.languages[lang];
   const cats = L.categories;
-  const items = cats.map((c, i) => {
-    // distribui as opções em volta da bolinha (duas colunas)
-    const side = i % 2 === 0 ? 'left' : 'right';
-    const row = Math.floor(i / 2), rows = Math.ceil(cats.length / 2);
-    const top = rows === 1 ? 50 : 22 + row * (56 / (rows - 1 || 1));
-    const left = side === 'left' ? 26 : 74;
-    return `<button class="menu-item ${side}" data-cat="${esc(c.id)}"
-      style="left:${left}%;top:${top}%;animation-delay:${i * 70}ms;color:${TAB_COLORS[i % TAB_COLORS.length]}"><span class=\"menu-sticker\">${({ 'texto-com-audio':'♪','palavras-soltas':'✎','collocations':'⚡','chunks':'★','phrasal-verbs':'➜','idioms':'☀','hiragana':'あ','katakana':'ア','kanji':'漢','expressoes':'✿'}[c.id]||'★')}</span> ${esc(c.title)}</button>`;
+  const POS = [[23,27],[77,29],[17,52],[83,52],[24,76],[76,76]];
+  const DOODLE = {'texto-com-audio':'🎧','palavras-soltas':'💡','collocations':'💬','chunks':'🧱','phrasal-verbs':'📖','idioms':'💡','hiragana':'あ','katakana':'ア','kanji':'漢','expressoes':'✿'};
+  const items = cats.map((c,i)=>{
+    const [x,y]=POS[i%POS.length];
+    const words=esc(c.title).split(' ');
+    const label=words.length>1?`<span class="brush">${words[0]}</span><span class="brush-sub">${words.slice(1).join(' ')}</span>`:`<span class="brush">${words[0]}</span>`;
+    return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" style="left:${x}%;top:${y}%;animation-delay:${i*90}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span></button>`;
   }).join('');
-  app.innerHTML = `
+  const arrows = cats.map((c,i)=>{
+    const [x,y]=POS[i%POS.length];
+    const sx=50+(x-50)*.42, sy=52+(y-52)*.42;
+    const mx=(sx+x)/2+(y<52?-4:4), my=(sy+y)/2+(x<50?-5:5);
+    const col=i%2?'#e06c1f':'#1c2f7a';
+    return `<path d="M ${sx} ${sy} Q ${mx} ${my} ${x+(x<50?7:-7)} ${y}" fill="none" stroke="${col}" stroke-width=".9" stroke-linecap="round" marker-end="url(#ah${i%2})"/>`;
+  }).join('');
+  const d=new Date();
+  const dateStr=d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+  app.innerHTML=`
     <div class="book">${spiral()}
-    <section class="page flip">
+    <section class="page flip hand-menu-page">
       <button class="back" id="back">${ICON.back} voltar</button>
-      <div class="menu">
-        <div class="menu-date">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><div class="menu-title">${esc(L.label)}</div>
-        <div class="dot stamp" aria-hidden="true">My<br>Lexico</div>
+      <div class="menu hand-menu">
+        <div class="hand-head"><span class="hand-lang">${esc(L.label)}</span>
+        <span class="hand-date">Data: ${dateStr} ☆</span></div>
+        <span class="page-sticker rocket" aria-hidden="true">🚀</span>
+        <span class="page-sticker dino" aria-hidden="true">🦖</span>
+        <span class="page-sticker soccer" aria-hidden="true">⚽</span>
+        <span class="page-sticker bolt" aria-hidden="true">⚡</span>
+        <svg class="hand-arrows" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs><marker id="ah0" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#1c2f7a" stroke-width="1.2"/></marker>
+          <marker id="ah1" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#e06c1f" stroke-width="1.2"/></marker></defs>
+          ${arrows}</svg>
+        <div class="dot stamp hand-center" aria-hidden="true"><span class="hc-lang">${lang==='en'?'English':'日本語'}</span><span class="hc-menu">MENU</span><span class="hc-star">★</span></div>
         <nav class="menu-list" aria-label="Categorias">${items}</nav>
+        <div class="hand-foot"><span>meu plano de estudos</span><span>estudar um pouquinho todo dia!</span></div>
       </div>
       ${dataTools()}
-    </section>
-    </div>`;
-  document.getElementById('back').addEventListener('click', () => showHome(true));
+    </section></div>`;
+  document.getElementById('back').addEventListener('click',()=>showHome(true));
   bindDataTools(showMenu);
-  app.querySelectorAll('[data-cat]').forEach(b =>
-    b.addEventListener('click', () => {
-      const cat = cats.find(c => c.id === b.dataset.cat);
-      cat.type === 'texts' ? showText() : showCategory(cat);
-    }));
+  app.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>{
+    const cat=cats.find(c=>c.id===b.dataset.cat);
+    cat.type==='texts'?showText():showCategory(cat);
+  }));
 }
 
 /* ---------- tela de categoria ---------- */

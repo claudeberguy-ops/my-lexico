@@ -3,6 +3,17 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.1 — 2026-12-26
+
+Correções apontadas pelo Berg no tablet (sem release ainda):
+
+- Menu bolinha refeito no modelo à mão aprovado: círculo grande desenhado
+  no centro (English MENU), categorias com marca-texto laranja e desenhos,
+  setas curvas de caneta, figurinhas (foguete, dinossauro, bola, raio),
+  idioma no topo esquerdo, data atual no topo direito e rodapé do caderno.
+- Yin-yang de idioma corrigido: metade azul ENGLISH empilhado em pé,
+  metade vermelha 日本語 empilhado, clique expande o lado escolhido.
+
 ## v5.0 — 2026-12-26
 
 Design aprovado nas prévias de 2026-12-26, publicado a pedido do Berg.

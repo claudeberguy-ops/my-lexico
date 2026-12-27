@@ -327,3 +327,50 @@ svg.ic.fill{fill:currentColor;stroke:none}
 .player.slim .progress{height:7px}.player.slim .player-btns{margin-top:8px;gap:7px}
 .player.slim .player-btns button{padding:5px 13px;font-size:.9rem}.player.slim .play-btn{padding:6px 18px!important;font-size:1rem}
 @media(prefers-reduced-motion:reduce){.yinyang,.yy,.flow-words button,.flow-item{transition:none;animation:none}}
+
+/* ---------- menu à mão v5.0.1 (modelo aprovado) ---------- */
+.hand-menu{min-height:calc(100vh - 150px)}
+.hand-head{position:absolute;top:0;left:2%;right:2%;display:flex;justify-content:space-between;align-items:flex-start}
+.hand-lang{font-family:var(--hand);font-weight:800;font-size:clamp(1.5rem,5vw,2.2rem);color:#14206b;
+ border-bottom:4px solid #1d2129;box-shadow:0 4px 0 #e06c1f;transform:rotate(-2deg);padding:0 6px}
+.hand-date{font-family:var(--hand);font-weight:700;color:#14206b;font-size:clamp(.95rem,3.4vw,1.25rem);transform:rotate(-1deg)}
+.hand-arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.hand-center{width:min(46vw,300px);height:min(46vw,300px);min-width:190px;min-height:190px;border-radius:50%;
+ background:transparent;color:#14206b;border:5px solid #1d2129;outline:3px solid #e06c1f;outline-offset:-13px;
+ box-shadow:none;flex-direction:column;gap:2px;transform:rotate(-2deg);position:relative;z-index:2}
+.hc-lang{font-family:var(--hand);font-weight:800;font-size:clamp(2rem,8vw,3.4rem);line-height:1;
+ border-bottom:4px solid #e06c1f;padding:0 10px}
+.hc-menu{font-family:'Arial Black',Arial,sans-serif;font-weight:900;letter-spacing:.08em;
+ font-size:clamp(1.4rem,5.5vw,2.3rem);color:#14206b;border-bottom:4px solid #e06c1f;padding:0 8px}
+.hc-star{position:absolute;right:14%;top:16%;color:#e06c1f;font-size:1.3rem}
+.menu-item.hand{display:flex;flex-direction:column;align-items:center;gap:0;color:#14206b;
+ font-size:clamp(1.25rem,5vw,2rem);line-height:1.08;padding:8px 10px;z-index:3}
+.menu-item.hand::before,.menu-item.hand::after{content:none}
+.menu-item.hand .brush{background:linear-gradient(100deg,transparent 2%,rgba(240,130,40,.75) 8%,rgba(240,130,40,.55) 92%,transparent 98%);
+ padding:0 14px;transform:rotate(-2deg);border-radius:3px}
+.menu-item.hand .brush-sub{font-size:.82em;border-bottom:3px wavy #14206b}
+.menu-item.hand .doodle{font-size:1.15em;filter:saturate(.85);transform:rotate(6deg)}
+.menu-item.hand:hover,.menu-item.hand:focus-visible{background:none;outline:3px solid #14206b;outline-offset:3px;border-radius:12px;transform:translate(-50%,-50%) rotate(-1.5deg) scale(1.06)}
+.page-sticker{position:absolute;z-index:1;font-size:clamp(2rem,7vw,3.2rem);background:#fffdf4;
+ border-radius:46% 54% 52% 48%;padding:6px 10px;box-shadow:0 5px 12px rgba(0,0,0,.28);filter:saturate(.85)}
+.page-sticker.rocket{right:4%;top:9%;transform:rotate(14deg)}
+.page-sticker.dino{left:1%;top:60%;transform:rotate(-6deg)}
+.page-sticker.soccer{right:5%;bottom:13%;transform:rotate(8deg)}
+.page-sticker.bolt{right:24%;bottom:7%;transform:rotate(-12deg);color:#e06c1f}
+.hand-foot{position:absolute;bottom:0;left:2%;right:2%;display:flex;justify-content:space-between;gap:12px;
+ font-family:var(--hand);font-weight:700;color:#14206b;font-size:clamp(.9rem,3.4vw,1.2rem)}
+.hand-foot span{border-bottom:3px solid #e06c1f;transform:rotate(-1deg)}
+@media(max-width:560px){.menu-item.hand{font-size:1.15rem}.page-sticker.dino{display:none}}
+
+/* ---------- yin-yang corrigido v5.0.1 ---------- */
+.yinyang{background:transparent;box-shadow:0 18px 40px rgba(0,0,0,.3);border-radius:50%}
+.yy-svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .8s ease}
+.yy{top:0;bottom:auto;height:100%;width:50%;background:none!important;border-radius:0!important;
+ font-size:clamp(1rem,4.5vw,1.35rem);text-shadow:0 2px 6px rgba(0,0,0,.45);z-index:2}
+.yy-en{left:0;right:auto}.yy-ja{right:0;left:auto}
+.yy span{pointer-events:none}
+.yinyang.expand-en .yy-svg,.yinyang.expand-ja .yy-svg{opacity:0}
+.yinyang.expand-en .yy-en{width:100%;background:#1f5fa8!important;border-radius:50%!important}
+.yinyang.expand-ja .yy-ja{width:100%;background:#c0392b!important;border-radius:50%!important}
+.yinyang.expand-en .yy-ja{opacity:0;transform:translateX(30%)}
+.yinyang.expand-ja .yy-en{opacity:0;transform:translateX(-30%)}
