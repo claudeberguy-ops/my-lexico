@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '5.0.9';
+const APP_VERSION = '5.1.0';
 const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
 function getCoverStyle() {
   try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
@@ -177,21 +177,136 @@ function isLearned(term) {
   const hit = findVocab(DATA.languages[lang], term);
   return !!hit?.item.learned;
 }
-function exportData() {
-  const blob = new Blob([JSON.stringify(DATA, null, 2) + '\n'], { type: 'application/json' });
+/* download que funciona no navegador E no APK: no WebView o clique num
+   link blob: não baixa nada (sem DownloadListener), então no app quem
+   salva em Downloads é a ponte AndroidLexico.saveFile */
+function downloadText(name, content, mime) {
+  try {
+    if (window.AndroidLexico?.saveTextFile) {
+      window.AndroidLexico.saveTextFile(name, content, mime);
+      return 'android';
+    }
+    if (window.AndroidLexico?.saveFile) {
+      window.AndroidLexico.saveFile(name, content);
+      return 'android';
+    }
+  } catch { /* cai pro download do navegador */ }
+  const blob = new Blob([content], { type: mime + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'data.json';
+  a.href = url; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return 'browser';
 }
-function importData(file, onDone) {
-  file.text().then(txt => {
+function exportData(msg) {
+  const where = downloadText('data.json', JSON.stringify(DATA, null, 2) + '\n', 'application/json');
+  const text = where === 'android'
+    ? 'data.json salvando em Downloads do aparelho…'
+    : 'data.json baixado — guarda ele, é a tua base.';
+  if (msg) msg.textContent = text;
+  showToast(text);
+}
+function exportAnki(msg) {
+  if (!window.LexicoAnki) { if (msg) msg.textContent = 'Módulo do Anki não carregou. Recarrega a página.'; return; }
+  const { text, count } = window.LexicoAnki.buildAnkiTsv(DATA);
+  if (!count) { if (msg) msg.textContent = 'Ainda não tem item pra exportar pro Anki.'; return; }
+  const where = downloadText('my-lexico-anki.txt', text, 'text/plain');
+  const done = where === 'android'
+    ? `my-lexico-anki.txt salvando em Downloads (${count} cartões) — importa ele no Anki.`
+    : `my-lexico-anki.txt baixado (${count} cartões) — importa ele no Anki.`;
+  if (msg) msg.textContent = done;
+  showToast(done);
+}
+async function readFileText(file) {
+  if (file.arrayBuffer) return new TextDecoder().decode(await file.arrayBuffer());
+  return file.text();
+}
+function countItems(d) {
+  let n = 0;
+  for (const k of ['en', 'ja']) {
+    for (const c of d.languages[k].categories) n += (c.items || []).length;
+    n += (d.languages[k].texts || []).length;
+  }
+  return n;
+}
+async function importData(file, onDone, rerender) {
+  try {
+    const txt = (await readFileText(file)).replace(/^\uFEFF/, '');
     const d = JSON.parse(txt);
     if (!validData(d)) throw new Error('formato');
+    const ok = await confirmDialog(
+      `Importar esse data.json (${countItems(d)} itens/textos)? Ele substitui a base deste aparelho (${countItems(DATA)} itens/textos).`,
+      'Importar');
+    if (!ok) { onDone(null); return; }
+    const snapshot = JSON.stringify(DATA);
     DATA = d; ensureTextVocab(); saveLocal(); textIndex = 0;
     onDone(null);
-  }).catch(() => onDone('Esse arquivo não é um data.json válido do My Lexico.'));
+    rerender?.();
+    showToast('data.json importado.', 'Desfazer', () => {
+      DATA = JSON.parse(snapshot); saveLocal(); rerender?.();
+    });
+  } catch {
+    onDone('Esse arquivo não é um data.json válido do My Lexico.');
+  }
+}
+/* importar .apkg do Anki: lê no aparelho, mostra prévia por categoria,
+   confirma, entra na base local marcado Está no Anki: Sim */
+async function importAnki(file, msg, rerender) {
+  if (!window.LexicoAnki) { if (msg) msg.textContent = 'Módulo do Anki não carregou. Recarrega a página.'; return; }
+  if (file.size > 200 * 1024 * 1024) { if (msg) msg.textContent = 'Arquivo grande demais (máx. 200 MB).'; return; }
+  if (msg) msg.textContent = 'Lendo o .apkg…';
+  let parsed, plan;
+  try {
+    parsed = await window.LexicoAnki.parseApkg(await file.arrayBuffer());
+    plan = window.LexicoAnki.planImport(DATA, parsed);
+  } catch (e) {
+    if (msg) msg.textContent = e.message || 'Não consegui ler esse .apkg.';
+    return;
+  }
+  const catTitle = (lang, catId) =>
+    DATA.languages[lang].categories.find(c => c.id === catId)?.title || catId;
+  const lines = Object.entries(plan.counts)
+    .map(([key, n]) => {
+      const [lang, catId] = key.split('|');
+      return `<li>${lang === 'en' ? 'Inglês' : 'Japonês'} · ${esc(catTitle(lang, catId))}: <strong>${n}</strong></li>`;
+    }).join('');
+  const ok = await previewDialog(
+    `<p><strong>${parsed.totalNotes}</strong> cartões no .apkg (${esc(parsed.format)}).</p>
+     ${plan.toAdd.length ? `<p>Entram no caderno:</p><ul class="anki-preview">${lines}</ul>`
+       : '<p>Nenhum item novo — tudo já está no caderno.</p>'}
+     ${plan.duplicates ? `<p>${plan.duplicates} já existiam/duplicados (ficam marcados “Está no Anki: Sim”).</p>` : ''}
+     ${parsed.skipped ? `<p>${parsed.skipped} sem termo foram pulados.</p>` : ''}
+     <p class="anki-preview-note">Fica salvo só neste aparelho, na tua base.</p>`,
+    plan.toAdd.length ? `Importar ${plan.toAdd.length}` : 'Marcar no Anki');
+  if (!ok) { if (msg) msg.textContent = 'Importação do Anki cancelada.'; return; }
+  const snapshot = JSON.stringify(DATA);
+  const added = window.LexicoAnki.applyImport(DATA, plan);
+  saveLocal();
+  if (msg) msg.textContent = `Anki importado: ${added} itens novos.`;
+  rerender?.();
+  showToast(`Anki importado: ${added} itens novos.`, 'Desfazer', () => {
+    DATA = JSON.parse(snapshot); saveLocal(); rerender?.();
+  });
+}
+function previewDialog(html, okLabel) {
+  return new Promise(resolve => {
+    document.querySelector('.modal-back')?.remove();
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal-paper" role="alertdialog" aria-modal="true" aria-label="Prévia da importação">
+      <div class="anki-preview-body">${html}</div>
+      <div class="modal-actions"><button class="modal-cancel">Cancelar</button>
+      <button class="modal-ok go">${esc(okLabel)}</button></div></div>`;
+    document.body.appendChild(back);
+    const done = v => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', onKey);
+    back.addEventListener('click', e => { if (e.target === back) done(false); });
+    back.querySelector('.modal-cancel').addEventListener('click', () => done(false));
+    back.querySelector('.modal-ok').addEventListener('click', () => done(true));
+    back.querySelector('.modal-ok').focus();
+  });
 }
 function restoreData() {
   if (!ORIGINAL) return false;
@@ -217,8 +332,11 @@ function dataTools() {
       </div>
       <button role="menuitem" id="dt-export">${ICON.download} Exportar data.json</button>
       <button role="menuitem" id="dt-import">${ICON.upload} Importar data.json</button>
+      <button role="menuitem" id="dt-anki-export">${ICON.cards} Exportar Anki (.txt)</button>
+      <button role="menuitem" id="dt-anki-import">${ICON.upload} Importar Anki (.apkg)</button>
       <button role="menuitem" id="dt-restore">${ICON.restore} Restaurar original</button>
       <input type="file" id="dt-file" accept="application/json,.json" hidden>
+      <input type="file" id="dt-anki-file" accept=".apkg,.colpkg,application/octet-stream" hidden>
       <span class="dt-msg" id="dt-msg" role="status"></span>
       <p class="options-version">My Lexico v${APP_VERSION} · By Berg</p>
     </div>
@@ -249,15 +367,22 @@ function bindDataTools(rerender) {
       ? 'Capa em paisagem: 31 paisagens, uma por dia. Vale ao voltar pra capa.'
       : 'Capa de caderno: 31 capas, uma por dia. Vale ao voltar pra capa.';
   });
-  document.getElementById('dt-export')?.addEventListener('click', exportData);
+  document.getElementById('dt-export')?.addEventListener('click', () => exportData(msg));
+  document.getElementById('dt-anki-export')?.addEventListener('click', () => exportAnki(msg));
   const file = document.getElementById('dt-file');
   document.getElementById('dt-import')?.addEventListener('click', () => file.click());
   file?.addEventListener('change', () => {
-    if (!file.files[0]) return;
-    importData(file.files[0], err => {
-      if (err) { if (msg) msg.textContent = err; return; }
-      rerender();
-    });
+    const chosen = file.files[0];
+    file.value = '';
+    if (!chosen) return;
+    importData(chosen, err => { if (err && msg) msg.textContent = err; }, rerender);
+  });
+  const ankiFile = document.getElementById('dt-anki-file');
+  document.getElementById('dt-anki-import')?.addEventListener('click', () => ankiFile.click());
+  ankiFile?.addEventListener('change', () => {
+    const chosen = ankiFile.files[0];
+    ankiFile.value = '';
+    if (chosen) importAnki(chosen, msg, rerender);
   });
   document.getElementById('dt-restore')?.addEventListener('click', async () => {
     if (!await confirmDialog('Restaurar os dados originais do data.json? As inserções manuais salvas neste aparelho serão apagadas.', 'Restaurar')) return;
@@ -904,7 +1029,7 @@ function showTextList() {
     ${texts.length ? `<ul class="text-list">${texts.map((t, i) => `
       <li class="text-row ${t.studied ? 'studied' : ''}">
         <button class="text-open" data-open="${i}">
-          <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${ransom(t.title, 'ransom-text')}</span>
+          <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${esc(t.title)}</span>
           <span class="text-meta">${(t.newWords || []).filter(w => !isLearned(w)).length} palavra(s) nova(s)${t.anki ? ' · no Anki' : ''}</span>
         </button>
         <button class="studied-toggle" data-studied="${i}" aria-pressed="${!!t.studied}"

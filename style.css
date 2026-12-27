@@ -545,3 +545,11 @@ svg.ic.fill{fill:currentColor;stroke:none}
   box-shadow:0 8px 22px rgba(0,0,0,.3);padding:10px 14px;max-width:min(92vw,520px);color:#14213d}
 .toast-action{font:inherit;font-weight:800;background:none;border:none;color:#b3540a;cursor:pointer;text-decoration:underline;padding:2px}
 .toast-close{font:inherit;background:none;border:none;cursor:pointer;font-size:1.1rem;padding:2px 4px}
+
+/* importação do Anki: prévia por categoria + painel de opções rolável */
+.options-panel{max-height:min(82vh,560px);overflow-y:auto}
+.modal-paper .modal-ok.go{background:#1e7d4f;border-color:#14532d;color:#fff}
+.anki-preview-body p{margin:0 0 10px}
+.anki-preview{margin:0 0 10px;padding-left:20px;line-height:1.55}
+.anki-preview-note{font-size:.9rem;opacity:.8}
+.text-title{font-family:var(--hand);font-weight:700}

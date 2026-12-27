@@ -3,6 +3,28 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.1.0 — 2026-12-26
+
+- **Importar Anki (.apkg)** nas Opções: escolhe o arquivo gerado no
+  AnkiDroid, o app lê no próprio aparelho (formatos novo
+  `collection.anki21b`/zstd e antigos `anki21`/`anki2`, sem biblioteca
+  externa nem CDN), mostra **prévia por categoria** e, ao confirmar,
+  entra na base local marcado **Está no Anki: Sim**, com Desfazer.
+  Mapeamento dos baralhos: Collocation e other vocabulary →
+  Collocations; Idions/Idioms → Idioms; Phansal/Phrasal Verbs →
+  Phrasal verbs; Chunks → Chunks; Cardgame vocabulary e demais →
+  Palavras soltas; baralho japonês entra em Hiragana/Katakana/Kanji/
+  Expressões pelo termo. Repetidos não duplicam (só marcam no Anki).
+- **Exportar Anki (.txt)** nas Opções: baixa `my-lexico-anki.txt`
+  importável no Anki (frente/verso/baralho/tags), nos baralhos dele.
+- **Exportar/Importar data.json corrigidos**: no APK o download agora
+  salva em **Downloads** pela ponte Android (antes o clique no link
+  blob não baixava nada no WebView); no navegador baixa normal.
+  Importar mostra quantos itens vêm, pede confirmação e oferece
+  Desfazer.
+- **Título do texto na lista de estudados** sem a fonte de letras
+  recortadas (leitura limpa); o título dentro do texto continua igual.
+
 ## v5.0.9 — 2026-12-26
 
 - **Contraste das letras recortadas**: nos quadradinhos pretos/escuros a

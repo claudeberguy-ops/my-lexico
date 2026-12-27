@@ -66,7 +66,15 @@ Dá para escrever direto no site, sem mexer na planilha:
   - **Exportar data.json** baixa um arquivo com os dados atuais — é ele que
     se manda para a planilha/GitHub para sincronizar;
   - **Importar data.json** carrega um arquivo `data.json` (ex.: o atualizado
-    a partir da planilha) e passa a usar esses dados;
+    a partir da planilha), mostra quantos itens vêm, confirma e passa a
+    usar esses dados (com Desfazer);
+  - **Exportar Anki (.txt)** baixa `my-lexico-anki.txt` importável no Anki
+    (frente/verso/baralho/tags);
+  - **Importar Anki (.apkg)** lê o arquivo gerado no AnkiDroid no próprio
+    aparelho, mostra prévia por categoria e entra na base local marcado
+    "Está no Anki: Sim" (Collocation/other vocabulary → Collocations,
+    Idions → Idioms, Phansal Verbs → Phrasal verbs, Chunks → Chunks,
+    Cardgame vocabulary → Palavras soltas, japonês por kana/kanji);
   - **Restaurar original** descarta as inserções locais e volta aos dados do
     `data.json` publicado.
 
@@ -78,6 +86,7 @@ Dá para escrever direto no site, sem mexer na planilha:
 | `index.html` | Página única do site                               |
 | `style.css`  | Visual de caderno (capas do dia, espiral, folhas, tabs), passada de folha, responsivo |
 | `app.js`     | Navegação, capa do dia (31 temas), player de áudio e inserção manual |
+| `anki.js`    | Importar .apkg (ZIP+zstd+SQLite próprios, sem CDN) e exportar .txt pro Anki |
 | `data.json`  | Dados vindos das planilhas (inglês e japonês)      |
 | `README.md`  | Este arquivo                                       |
 
