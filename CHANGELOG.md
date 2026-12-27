@@ -3,6 +3,50 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0 — 2026-12-26
+
+Design aprovado nas prévias de 2026-12-26, publicado a pedido do Berg.
+
+- 31 capas do dia (capa atual escura = dia 1 + 30 capas anos 90, mesmo layout,
+  fonte/cor por capa, figurinhas adesivas).
+- Idioma em yin-yang azul ENGLISH empilhado / vermelho japonês empilhado,
+  fundo de livro, clique expande o lado e o outro some (~0,8s).
+- Verbete organizado como dicionário: tipo, pronúncia, Definição (EN),
+  Significado (PT), exemplo + tradução, Collocations/Chunks só se a palavra
+  fizer parte (máx. 2, seção vazia some).
+- Etiquetinha lateral selecionada bem destacada.
+- Menu bolinha feito à mão (caneta pincel, pauta, masculino), carimbo no
+  centro, figurinhas nos menus e data atual no topo.
+- Collocations/Chunks/Phrasal verbs/Idioms: letra → palavras animadas →
+  palavra → itens animados com significado.
+- Texto com áudio: player bem embaixo e discreto, grifar/marcar seleção,
+  opções menores.
+- Animações suaves, sem seções novas; v4 (inserção manual/localStorage/
+  exportar/importar) mantida.
+
+- **31 capas** estilo livros/cadernos escolares clássicos dos anos 90, uma
+  para cada dia do mês: dia 1 = capa 1, …, dia 31 = capa 31 (em meses com
+  menos dias, entram as primeiras). Ao abrir o site, carrega a capa do dia
+  atual, pela data local do aparelho.
+- Temas: geométrico 90s, espaço e planetas, corrida xadrez, grafite urbano,
+  oceano e surf, dinossauro, futebol, neon synthwave, skate street,
+  mapa-múndi, raios de tempestade, camuflagem, quadriculado, listras
+  colegiais, bolinhas retrô, montanhas aventura, foguete retrô, guitarra
+  rock, pixel game 8-bit, ondas japonesas, deserto faroeste, gelo ártico,
+  vulcão lava, floresta de pinheiros, trem e ferrovia, avião nas nuvens,
+  BMX radical, pirata caveira, realeza clássica, circuitos tech e eclipse
+  galáctico. Pegada unissex, mais masculina.
+- Capas desenhadas só em CSS/SVG dentro do código — nenhuma imagem externa
+  nem arquivo de imagem novo. Cada capa tem paleta, padrão, motivo e
+  tipografia próprios, mantendo espiral, "My Lexico" em destaque, "By Berg",
+  o texto do dicionário pessoal e o botão "Abrir o caderno" (com a mesma
+  passada de folha).
+- Selinho discreto na capa ("capa do dia 26 · avião nas nuvens") e setinhas
+  **‹ ›** para folhear as 31 capas; recarregar a página volta para a capa
+  de hoje.
+- Nenhuma seção nova; todas as funcionalidades da v4.0 mantidas (inserção
+  manual, localStorage, exportar/importar, categorias, player).
+
 ## v4.0 — 2026-12-26
 
 Sistema de inserção manual de informações pelo próprio site.

@@ -142,25 +142,121 @@ function stopAudio() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
+/* ---------- capas do dia (v5.0): 31 capas anos 90 em CSS/SVG ---------- */
+/* padrões desenhados só com gradientes CSS (sem imagens) */
+const PAT = {
+  triangles: (a,b,c) => `conic-gradient(from 45deg at 20% 30%, ${a} 0 25%, transparent 0 50%, ${b} 0 75%, transparent 0), conic-gradient(from 225deg at 80% 70%, ${c} 0 25%, transparent 0 50%, ${a} 0 75%, transparent 0)`,
+  stars: (a,b) => `radial-gradient(circle at 18% 22%, ${b} 0 2px, transparent 3px), radial-gradient(circle at 72% 14%, ${b} 0 1.6px, transparent 2.6px), radial-gradient(circle at 44% 38%, ${a} 0 1.4px, transparent 2.4px), radial-gradient(circle at 86% 52%, ${b} 0 2px, transparent 3px), radial-gradient(circle at 28% 66%, ${a} 0 1.6px, transparent 2.6px), radial-gradient(circle at 62% 84%, ${b} 0 1.8px, transparent 2.8px), radial-gradient(circle at 10% 88%, ${a} 0 1.4px, transparent 2.4px)`,
+  checker: (a,b) => `repeating-conic-gradient(${a} 0% 25%, ${b} 0% 50%) 0 0/56px 56px`,
+  spray: (a,b,c) => `radial-gradient(circle at 15% 80%, ${a}55 0 90px, transparent 130px), radial-gradient(circle at 85% 18%, ${b}55 0 80px, transparent 120px), radial-gradient(circle at 60% 90%, ${c}44 0 70px, transparent 110px)`,
+  waves: (a,b) => `radial-gradient(circle at 50% 120%, transparent 62%, ${a} 63% 68%, transparent 69%), radial-gradient(circle at 10% 115%, transparent 55%, ${b} 56% 61%, transparent 62%), radial-gradient(circle at 90% 118%, transparent 58%, ${a} 59% 64%, transparent 65%)`,
+  dots: (a,b) => `radial-gradient(${a} 3px, transparent 3.6px) 0 0/34px 34px, radial-gradient(${b} 3px, transparent 3.6px) 17px 17px/34px 34px`,
+  grid: (a) => `repeating-linear-gradient(0deg, ${a} 0 1.5px, transparent 1.5px 30px), repeating-linear-gradient(90deg, ${a} 0 1.5px, transparent 1.5px 30px)`,
+  stripes: (a,b,c) => `repeating-linear-gradient(115deg, ${a} 0 26px, ${b} 26px 52px, ${c} 52px 60px, ${b} 60px 86px)`,
+  synth: (a,b) => `repeating-linear-gradient(0deg, transparent 0 34px, ${a}66 34px 36px), repeating-linear-gradient(90deg, transparent 0 34px, ${b}55 34px 36px)`,
+  camo: (a,b,c) => `radial-gradient(ellipse 130px 60px at 20% 30%, ${a} 60%, transparent 61%), radial-gradient(ellipse 110px 70px at 78% 22%, ${b} 60%, transparent 61%), radial-gradient(ellipse 150px 65px at 55% 68%, ${c} 60%, transparent 61%), radial-gradient(ellipse 100px 55px at 12% 85%, ${b} 60%, transparent 61%), radial-gradient(ellipse 120px 60px at 90% 88%, ${a} 60%, transparent 61%)`,
+  pixels: (a,b,c) => `repeating-conic-gradient(${a} 0% 25%, transparent 0% 50%) 0 0/44px 44px, repeating-conic-gradient(transparent 0% 25%, ${b} 0% 50%) 22px 22px/44px 44px, linear-gradient(${c}, ${c})`,
+  seigaiha: (a,b) => `radial-gradient(circle at 50% 100%, transparent 58%, ${a} 59% 66%, transparent 67%), radial-gradient(circle at 0% 100%, transparent 58%, ${b} 59% 66%, transparent 67%), radial-gradient(circle at 100% 100%, transparent 58%, ${b} 59% 66%, transparent 67%)`,
+  rays: (a,b) => `repeating-conic-gradient(from -90deg at 50% 115%, ${a} 0 9deg, ${b} 9deg 18deg)`,
+  diag: (a,b) => `repeating-linear-gradient(45deg, ${a} 0 18px, ${b} 18px 36px)`,
+  circuit: (a,b) => `repeating-linear-gradient(0deg, transparent 0 46px, ${a}55 46px 48px), repeating-linear-gradient(90deg, transparent 0 46px, ${a}55 46px 48px), radial-gradient(circle at 24% 30%, ${b} 0 4px, transparent 5px), radial-gradient(circle at 74% 58%, ${b} 0 4px, transparent 5px), radial-gradient(circle at 46% 82%, ${b} 0 4px, transparent 5px)`,
+};
+/* motivos SVG simples (traço, sem emoji) */
+const MOTIF = {
+  planet: '<circle cx="50" cy="46" r="20"/><ellipse cx="50" cy="50" rx="38" ry="10" transform="rotate(-16 50 50)"/>',
+  bolt: '<path d="M56 6 L26 54 h18 L38 94 L74 40 H54 Z"/>',
+  wave: '<path d="M4 62 Q 26 34 48 56 T 96 50"/><path d="M4 78 Q 26 54 48 72 T 96 68"/>',
+  mountain: '<path d="M4 88 L36 34 L52 58 L66 40 L96 88 Z"/><path d="M30 46 L36 34 L43 46 L38 42 L34 47 Z"/>',
+  ball: '<circle cx="50" cy="50" r="38"/><path d="M50 34 L64 44 L59 60 L41 60 L36 44 Z"/><path d="M50 34 V14 M64 44 L84 36 M59 60 L72 78 M41 60 L28 78 M36 44 L16 36"/>',
+  rocket: '<path d="M50 6 C64 22 66 44 58 62 L42 62 C34 44 36 22 50 6 Z"/><circle cx="50" cy="34" r="8"/><path d="M42 56 L28 76 L42 70 M58 56 L72 76 L58 70 M44 72 Q50 88 56 72"/>',
+  guitar: '<path d="M64 10 L78 24 L52 50"/><circle cx="38" cy="66" r="24"/><circle cx="38" cy="66" r="9"/>',
+  skull: '<path d="M28 44 a22 20 0 1 1 44 0 v14 h-10 v10 h-8 v-8 h-8 v8 h-8 v-10 H28 Z"/><circle cx="40" cy="46" r="5"/><circle cx="60" cy="46" r="5"/>',
+  crown: '<path d="M14 74 L20 34 L38 54 L50 26 L62 54 L80 34 L86 74 Z"/><path d="M14 84 H86"/>',
+  dino: '<path d="M14 82 Q10 52 34 44 L62 30 Q76 22 84 30 L78 40 Q88 48 80 56 L58 58 L56 82 L44 82 L42 64 L30 66 L28 82 Z"/>',
+  skate: '<path d="M8 66 Q50 78 92 62 L92 72 Q50 88 8 76 Z"/><circle cx="30" cy="84" r="6"/><circle cx="70" cy="82" r="6"/>',
+  plane: '<path d="M6 54 L94 22 L62 82 L48 62 Z"/><path d="M48 62 L94 22"/>',
+  train: '<rect x="24" y="18" width="52" height="44" rx="8"/><path d="M24 44 H76 M36 62 L24 84 M64 62 L76 84"/><circle cx="38" cy="54" r="4"/><circle cx="62" cy="54" r="4"/>',
+  pine: '<path d="M50 8 L70 40 H58 L76 66 H24 L42 40 H30 Z"/><path d="M50 66 V88"/>',
+  cactus: '<path d="M46 90 V30 a6 6 0 0 1 12 0 V90 M46 52 H34 a6 6 0 0 1-6-6 V34 M58 62 h12 a6 6 0 0 0 6-6 V44"/>',
+  volcano: '<path d="M14 88 L40 40 H60 L86 88 Z"/><path d="M44 40 Q50 26 44 16 M56 40 Q62 24 54 12"/>',
+  globe: '<circle cx="50" cy="50" r="38"/><ellipse cx="50" cy="50" rx="17" ry="38"/><path d="M12 50 H88 M20 30 H80 M20 70 H80"/>',
+  flag: '<path d="M26 92 V10"/><path d="M26 14 Q50 4 78 14 V40 Q50 30 26 40"/>',
+  sun: '<circle cx="50" cy="50" r="18"/><path d="M50 12 V24 M50 76 V88 M12 50 H24 M76 50 H88 M23 23 L31 31 M69 69 L77 77 M77 23 L69 31 M31 69 L23 77"/>',
+  snow: '<path d="M50 10 V90 M16 30 L84 70 M84 30 L16 70 M50 10 L40 22 M50 10 L60 22 M50 90 L40 78 M50 90 L60 78"/>',
+  bike: '<circle cx="28" cy="68" r="17"/><circle cx="74" cy="68" r="17"/><path d="M28 68 L48 40 H68 L74 68 M48 40 L42 68 M62 32 H74"/>',
+  star: '<path d="M50 8 L61 38 L93 39 L67 59 L76 90 L50 71 L24 90 L33 59 L7 39 L39 38 Z"/>',
+  moon: '<path d="M68 12 A40 40 0 1 0 68 88 A32 32 0 1 1 68 12 Z"/>',
+};
+const FONT = {
+  hand: "'Segoe Print','Bradley Hand','Comic Sans MS',cursive",
+  black: "'Arial Black','Archivo Black',Arial,sans-serif",
+  serif: "Georgia,'Times New Roman',serif",
+  mono: "'Courier New',Courier,monospace",
+  round: "Verdana,Geneva,sans-serif",
+  impact: "Impact,'Arial Narrow Bold',sans-serif",
+};
+/* 31 temas: um por dia do mês (dia 1 = COVERS[0] ... dia 31 = COVERS[30]) */
+const COVERS = [
+  { name:'capa atual', base:'#131a2a', ink:'#eef1f7', accent:'#e06c1f', font:'hand', motif:'star', pat:'linear-gradient(160deg,#1c2740,#131a2a 55%,#0c111e)', dark:true },
+  { name:'geométrico 90s', base:'#0f2a4a', ink:'#ffffff', accent:'#ff7a1a', font:'black', motif:'star', pat:PAT.triangles('#1463a8','#e06c1f','#1e7d4f') },
+  { name:'espaço e planetas', base:'#0a1026', ink:'#eaf0ff', accent:'#ffd23e', font:'round', motif:'planet', pat:PAT.stars('#9fc2ff','#ffffff') },
+  { name:'corrida xadrez', base:'#181818', ink:'#ffffff', accent:'#e02b20', font:'impact', motif:'flag', pat:`linear-gradient(180deg,transparent 62%,rgba(0,0,0,.55)), ${PAT.checker('#f2f2f2','#161616')}` },
+  { name:'grafite urbano', base:'#23272f', ink:'#ffffff', accent:'#37d67a', font:'hand', motif:'bolt', pat:PAT.spray('#37d67a','#ff7a1a','#2ea8ff') },
+  { name:'oceano e surf', base:'#075e75', ink:'#ffffff', accent:'#ffd23e', font:'hand', motif:'wave', pat:PAT.waves('#0aa2c0','#7fd8e8') },
+  { name:'dinossauro', base:'#3a2c18', ink:'#f5e9d0', accent:'#8fbf3f', font:'serif', motif:'dino', pat:PAT.dots('#5a4626','#2c2110') },
+  { name:'futebol', base:'#0d5c2e', ink:'#ffffff', accent:'#ffd23e', font:'black', motif:'ball', pat:PAT.stripes('#0d5c2e','#0a4a24','#ffffff') },
+  { name:'neon synthwave', base:'#160a2e', ink:'#ffffff', accent:'#ff2e88', font:'round', motif:'sun', pat:`radial-gradient(circle at 50% 30%, #ff2e8866 0 90px, transparent 150px), ${PAT.synth('#2ea8ff','#ff2e88')}` },
+  { name:'skate street', base:'#20242c', ink:'#ffffff', accent:'#ff7a1a', font:'black', motif:'skate', pat:PAT.diag('#262c36','#1a1e26') },
+  { name:'mapa-múndi', base:'#d8c49a', ink:'#3a2c18', accent:'#8a5a1e', font:'serif', motif:'globe', pat:PAT.grid('#b89a68') },
+  { name:'raios de tempestade', base:'#101623', ink:'#ffffff', accent:'#ffd23e', font:'impact', motif:'bolt', pat:PAT.stars('#5a6f96','#cfe0ff') },
+  { name:'camuflagem', base:'#44512e', ink:'#ffffff', accent:'#ffd23e', font:'black', motif:'star', pat:PAT.camo('#5a6b3a','#2e3a1e','#6e7d45') },
+  { name:'quadriculado', base:'#eef4fb', ink:'#14406e', accent:'#e02b20', font:'mono', motif:'plane', pat:PAT.grid('#9fc2e8') },
+  { name:'listras colegiais', base:'#1c2740', ink:'#ffffff', accent:'#c9a227', font:'serif', motif:'crown', pat:PAT.stripes('#1c2740','#141d30','#c9a227') },
+  { name:'bolinhas retrô', base:'#f4ead2', ink:'#26303c', accent:'#d1495b', font:'round', motif:'sun', pat:PAT.dots('#d1495b','#2a6cb8') },
+  { name:'montanhas aventura', base:'#16324a', ink:'#ffffff', accent:'#ff7a1a', font:'black', motif:'mountain', pat:PAT.stars('#7fa8c9','#ffffff') },
+  { name:'foguete retrô', base:'#7a1e14', ink:'#fff3e0', accent:'#ffd23e', font:'round', motif:'rocket', pat:PAT.rays('#8f2618','#6b190f') },
+  { name:'guitarra rock', base:'#141414', ink:'#ffffff', accent:'#e02b20', font:'hand', motif:'guitar', pat:PAT.diag('#1c1c1c','#101010') },
+  { name:'pixel game 8-bit', base:'#101a3a', ink:'#ffffff', accent:'#37d67a', font:'mono', motif:'star', pat:PAT.pixels('#1c2c5e','#16224a','#101a3a') },
+  { name:'ondas japonesas', base:'#123a6e', ink:'#ffffff', accent:'#ffd23e', font:'serif', motif:'wave', pat:`${PAT.seigaiha('#2a6cb8','#1d5296')} 0 0/120px 60px` },
+  { name:'deserto faroeste', base:'#c98a3d', ink:'#3a2410', accent:'#7a1e14', font:'serif', motif:'cactus', pat:PAT.rays('#d99c4c','#bd7c30') },
+  { name:'gelo ártico', base:'#cfe8f5', ink:'#14406e', accent:'#2ea8ff', font:'round', motif:'snow', pat:PAT.stars('#ffffff','#8fc8e8') },
+  { name:'vulcão lava', base:'#1a0f0d', ink:'#ffffff', accent:'#ff5a1f', font:'impact', motif:'volcano', pat:PAT.spray('#ff5a1f','#c22e12','#ffd23e') },
+  { name:'floresta de pinheiros', base:'#123524', ink:'#eaf5ec', accent:'#8fbf3f', font:'serif', motif:'pine', pat:PAT.dots('#1a4a32','#0c2a1a') },
+  { name:'trem e ferrovia', base:'#2c3440', ink:'#ffffff', accent:'#ffd23e', font:'mono', motif:'train', pat:PAT.stripes('#2c3440','#232a34','#8a93a5') },
+  { name:'avião nas nuvens', base:'#7db8dd', ink:'#123a5e', accent:'#e02b20', font:'round', motif:'plane', pat:PAT.waves('#a8d4ef','#e8f4fb') },
+  { name:'BMX radical', base:'#f2b705', ink:'#1d2129', accent:'#14406e', font:'black', motif:'bike', pat:PAT.diag('#f2b705','#e0a504') },
+  { name:'pirata caveira', base:'#191410', ink:'#f0e6d2', accent:'#c9a227', font:'serif', motif:'skull', pat:PAT.dots('#2a2118','#120e0a') },
+  { name:'realeza clássica', base:'#3a1440', ink:'#f5e9ff', accent:'#c9a227', font:'serif', motif:'crown', pat:PAT.dots('#4c1d54','#2c0f32') },
+  { name:'circuitos tech', base:'#0a1a1c', ink:'#d8fff4', accent:'#19d3b4', font:'mono', motif:'bolt', pat:PAT.circuit('#19d3b4','#ffd23e') },
+];
+const coverForDay = day => COVERS[(Math.min(Math.max(day, 1), 31)) - 1];
+let coverDay = new Date().getDate();   // capa de hoje; setinhas só folheiam (recarregar volta pra hoje)
+
 /* ---------- primeira tela: capa do caderno ---------- */
 function showHome(choosing = false) {
   stopAudio(); lang = null;
   if (!choosing) {
+    const today = new Date().getDate();
+    const cv = coverForDay(coverDay);
+    const isToday = coverDay === today;
     app.innerHTML = `
     <div class="book">${spiral()}
-      <section class="cover" id="cover">
+      <section class="cover themed" id="cover"
+        style="background:${cv.pat}, ${cv.base};--cover-ink:${cv.ink};--cover-accent:${cv.accent}">
+        <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span><span class="sticker s3">✎</span><span class="sticker s4">あ</span></div><svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>
         <div class="cover-inner">
           <div class="cover-kicker">Caderno de estudos</div>
-          <div class="cover-label">
-            <h1>My Lexico</h1>
-            <div class="sub">meu dicionário pessoal</div>
-          </div>
+          <h1 class="cover-title" style="font-family:${FONT[cv.font]}">My Lexico</h1>
+          <div class="cover-sub">meu dicionário pessoal</div>
           <div class="by">By Berg</div>
-          <p class="about">Um dicionário pessoal, um caderno de estudos de inglês e japonês:
-          palavras, collocations, chunks, phrasal verbs, idioms e textos com áudio —
-          tudo que eu vou aprendendo, guardado num lugar só.</p>
+          <p class="about">Inglês e japonês: palavras, collocations, chunks, phrasal verbs,
+          idioms e textos com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
           <button class="open-btn" id="open">${ICON.book} Abrir o caderno</button>
-          <div class="cover-stripes" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="cover-nav">
+            <button id="cover-prev" aria-label="Capa anterior">‹</button>
+            <span class="cover-badge">${isToday ? `capa do dia ${today}` : `capa ${coverDay}/31 · hoje é dia ${today}`} · ${esc(cv.name)}</span>
+            <button id="cover-next" aria-label="Próxima capa">›</button>
+          </div>
         </div>
       </section>
     </div>`;
@@ -168,24 +264,32 @@ function showHome(choosing = false) {
       document.getElementById('cover').classList.add('opening');
       setTimeout(() => showHome(true), 660);
     });
+    document.getElementById('cover-prev').addEventListener('click', () => {
+      coverDay = coverDay === 1 ? 31 : coverDay - 1; showHome();
+    });
+    document.getElementById('cover-next').addEventListener('click', () => {
+      coverDay = coverDay === 31 ? 1 : coverDay + 1; showHome();
+    });
     return;
   }
   app.innerHTML = `
     <div class="book">${spiral()}
-      <section class="page flip">
-        <div class="home">
-          <h1>My Lexico</h1>
-          <div class="by">By Berg</div>
-          <p class="about">Escolhe o idioma pra começar a folhear:</p>
-          <div class="lang-choice" role="group" aria-label="Escolher idioma">
-            <button data-lang="en">${ICON.pen} Inglês</button>
-            <button data-lang="ja">${ICON.pen} Japonês</button>
+      <section class="page flip book-bg">
+        <div class="home yin-wrap">
+          <h1>My Lexico</h1><div class="by">By Berg</div>
+          <div class="yinyang" role="group" aria-label="Escolher idioma">
+            <button class="yy yy-en" data-lang="en" aria-label="English"><span>${'ENGLISH'.split('').join('<br>')}</span></button>
+            <button class="yy yy-ja" data-lang="ja" aria-label="Japonês"><span>日<br>本<br>語</span></button>
           </div>
+          <p class="about">Toca num lado pra entrar naquele idioma.</p>
         </div>
       </section>
     </div>`;
   app.querySelectorAll('[data-lang]').forEach(b =>
-    b.addEventListener('click', () => { lang = b.dataset.lang; textIndex = 0; showMenu(); }));
+    b.addEventListener('click', () => {
+      const yy=app.querySelector('.yinyang'); yy.classList.add(b.dataset.lang==='en'?'expand-en':'expand-ja');
+      setTimeout(()=>{ lang = b.dataset.lang; textIndex = 0; showMenu(); }, 820);
+    }));
 }
 
 /* ---------- segunda tela: bolinha + setinhas ---------- */
@@ -200,15 +304,15 @@ function showMenu() {
     const top = rows === 1 ? 50 : 22 + row * (56 / (rows - 1 || 1));
     const left = side === 'left' ? 26 : 74;
     return `<button class="menu-item ${side}" data-cat="${esc(c.id)}"
-      style="left:${left}%;top:${top}%;animation-delay:${i * 70}ms;color:${TAB_COLORS[i % TAB_COLORS.length]}">${esc(c.title)}</button>`;
+      style="left:${left}%;top:${top}%;animation-delay:${i * 70}ms;color:${TAB_COLORS[i % TAB_COLORS.length]}"><span class=\"menu-sticker\">${({ 'texto-com-audio':'♪','palavras-soltas':'✎','collocations':'⚡','chunks':'★','phrasal-verbs':'➜','idioms':'☀','hiragana':'あ','katakana':'ア','kanji':'漢','expressoes':'✿'}[c.id]||'★')}</span> ${esc(c.title)}</button>`;
   }).join('');
   app.innerHTML = `
     <div class="book">${spiral()}
     <section class="page flip">
       <button class="back" id="back">${ICON.back} voltar</button>
       <div class="menu">
-        <div class="menu-title">${esc(L.label)}</div>
-        <div class="dot" aria-hidden="true"></div>
+        <div class="menu-date">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><div class="menu-title">${esc(L.label)}</div>
+        <div class="dot stamp" aria-hidden="true">My<br>Lexico</div>
         <nav class="menu-list" aria-label="Categorias">${items}</nav>
       </div>
       ${dataTools()}
@@ -252,6 +356,7 @@ function initialKey(item) {
 
 function showCategory(cat, letter = null, selected = null) {
   stopAudio();
+  if (['collocations','chunks','phrasal-verbs','idioms'].includes(cat.id)) return showFlowCategory(cat, letter, selected);
   const items = [...(cat.items || [])].sort(compareItems);
   const letters = lang === 'ja' ? GOJUON : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const present = new Set(items.map(i => initialKey(i)));
@@ -280,12 +385,14 @@ function showCategory(cat, letter = null, selected = null) {
         ${current ? `
           <div class="cat-tag">${esc(cat.title)}</div>
           <h2><span class="hl">${esc(current.term)}</span></h2>
+          ${current.type?`<p class="word-type">${esc(current.type)} ${current.pronunciation?`<span class="pron">${esc(current.pronunciation)}</span>`:''}</p>`:''}
           ${current.reading ? `<p class="sentence">${esc(current.reading)}</p>` : ''}
-          <p class="meaning"><span class="hl">${esc(current.meaning)}</span></p>
-          ${current.sentence ? `<p class="sentence">“${esc(current.sentence)}”</p>` : ''}
-          ${current.sentenceMeaning ? `<p class="sentence-meaning">${esc(current.sentenceMeaning)}</p>` : ''}
-          ${current.collocations?.length ? `<p class="collocs"><strong>Collocations:</strong><br>
-            ${current.collocations.map(esc).join('<br>')}</p>` : ''}
+          ${current.definition?`<div class="dict-sec"><h3>Definição</h3><p>${esc(current.definition)}</p></div>`:''}
+          <div class="dict-sec"><h3>Significado</h3><p class="meaning"><span class="hl">${esc(current.meaning)}</span></p></div>
+          ${current.sentence ? `<div class="dict-sec"><h3>Exemplo</h3><p class="sentence">“${esc(current.sentence)}”</p>${current.sentenceTranslation?`<p class="sentence-meaning">${esc(current.sentenceTranslation)}</p>`:''}</div>` : ''}
+          ${current.sentenceMeaning && !current.sentenceTranslation ? `<p class="sentence-meaning">${esc(current.sentenceMeaning)}</p>` : ''}
+          ${current.collocations?.length ? `<div class="dict-sec"><h3>Collocations</h3><p class="collocs">${current.collocations.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
+          ${current.chunks?.length ? `<div class="dict-sec"><h3>Chunks</h3><p class="collocs">${current.chunks.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
           <p class="anki">Está no Anki: ${current.anki ? 'Sim' : 'Não'}</p>
           <div class="item-tools">
             <button id="edit-item">${ICON.pen} Editar</button>
@@ -312,6 +419,32 @@ function showCategory(cat, letter = null, selected = null) {
     b.addEventListener('click', () => showCategory(cat, b.dataset.letter || null)));
   app.querySelectorAll('[data-term]').forEach(b =>
     b.addEventListener('click', () => showCategory(cat, letter, b.dataset.term)));
+}
+
+
+/* fluxo letra → palavra → itens (Collocations/Chunks/Phrasal/Idioms) */
+function showFlowCategory(cat, letter=null, word=null){
+  const items=[...(cat.items||[])].sort(compareItems);
+  const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const head=i=>i.term.split(/\s+/)[0].replace(/[^A-Za-zÀ-ÿ-]/g,'');
+  const present=new Set(items.map(i=>initialKey(i)));
+  const inLetter=letter?items.filter(i=>initialKey(i)===letter):[];
+  const words=[...new Map(inLetter.map(i=>[head(i).toLowerCase(),head(i)])).values()];
+  const chosen=word?inLetter.filter(i=>head(i).toLowerCase()===word.toLowerCase()):[];
+  app.innerHTML=`<div class="book">${spiral()}${tabsNav(cat.id)}<section class="page flip">
+    <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${esc(cat.title)}</h1>
+    <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
+    <div class="flow">
+      <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.map(l=>`<button data-fl="${l}" ${present.has(l)?'':'disabled'} class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
+      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><div class="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*90}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
+      ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong><p>${esc(i.meaning)}</p>${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}<div class="item-tools small"><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
+    </div></section></div>`;
+  document.getElementById('back').addEventListener('click',showMenu); bindTabs();
+  document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
+  app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
+  app.querySelectorAll('[data-fw]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,letter,b.dataset.fw)));
+  app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
+  app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); if(confirm(`Apagar “${it.term}”?`)){cat.items=cat.items.filter(i=>i!==it);saveLocal();showFlowCategory(cat,letter,word);}}));
 }
 
 /* ---------- texto com áudio ---------- */
@@ -345,7 +478,7 @@ function showText() {
         <ul>${(t.newWords || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
       </aside>
     </div>
-    <div class="player">
+    <div class="text-tools"><button id="mark-btn">✎ grifar seleção</button><button id="mark-toggle">mostrar/ocultar grifos</button></div><div class="player slim">
       <div class="player-title">${ICON.phones} ${esc(t.title)}</div>
       <div class="progress" aria-hidden="true"><div id="bar"></div></div>
       <div class="player-btns">
@@ -379,6 +512,11 @@ function showText() {
   document.getElementById('next').addEventListener('click', () => { textIndex++; showText(); });
   document.getElementById('play').addEventListener('click', () => togglePlay(t));
   document.getElementById('fwd').addEventListener('click', () => advance(t));
+  document.getElementById('mark-btn')?.addEventListener('click',()=>{
+    const sel=window.getSelection(); if(!sel||sel.isCollapsed){alert('Seleciona um trecho do texto primeiro, depois toca em grifar.');return;}
+    try{const r=sel.getRangeAt(0); const m=document.createElement('mark'); m.className='user-mark'; r.surroundContents(m); sel.removeAllRanges();}catch{alert('Seleciona dentro de um mesmo trecho do texto.');}
+  });
+  document.getElementById('mark-toggle')?.addEventListener('click',()=>document.querySelector('.study-text')?.classList.toggle('hide-marks'));
 }
 
 function sentencesOf(text) {
@@ -477,10 +615,15 @@ function showItemForm(cat, item) {
     ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}">`)}
     ${cat.id === 'kanji' ? field('Leitura (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}">`,
       'É pela leitura que o kanji entra na ordem gojūon.') : ''}
+    ${!ja?field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="noun, verb…">`):''}
+    ${!ja?field('Pronúncia',`<input name="pronunciation" autocomplete="off" value="${esc(item?.pronunciation||'')}" placeholder="/…/">`):''}
+    ${!ja?field('Definição (EN)',`<textarea name="definition" rows="2">${esc(item?.definition||'')}</textarea>`):''}
     ${field('Significado (PT) *', `<input name="meaning" required autocomplete="off" value="${esc(item?.meaning || '')}">`)}
     ${field(ja ? 'Frase de exemplo' : 'Frase simples',
       `<textarea name="sentence" rows="2">${esc(item?.sentence || '')}</textarea>`)}
     ${ja ? field('Significado da frase', `<textarea name="sentenceMeaning" rows="2">${esc(item?.sentenceMeaning || '')}</textarea>`) : ''}
+    ${!ja?field('Tradução da frase',`<textarea name="sentenceTranslation" rows="2">${esc(item?.sentenceTranslation||'')}</textarea>`):''}
+    ${!ja?field('Chunks',`<textarea name="chunks" rows="2">${esc((item?.chunks||[]).join('\n'))}</textarea>`,'Um por linha, no máximo 2 aparecem.'):''}
     ${!ja ? field('Collocations', `<textarea name="collocations" rows="2">${esc((item?.collocations || []).join('\n'))}</textarea>`,
       'Uma por linha (ou separadas por vírgula).') : ''}
     <label class="f-check"><input type="checkbox" name="anki" ${item?.anki ? 'checked' : ''}>
@@ -506,7 +649,7 @@ function showItemForm(cat, item) {
       data.sentenceMeaning = String(fd.get('sentenceMeaning') || '').trim();
       data.collocations = item?.collocations || [];
     } else {
-      data.collocations = linesOf(String(fd.get('collocations') || ''));
+      data.collocations = linesOf(String(fd.get('collocations') || '')); data.type=String(fd.get('type')||'').trim(); data.pronunciation=String(fd.get('pronunciation')||'').trim(); data.definition=String(fd.get('definition')||'').trim(); data.sentenceTranslation=String(fd.get('sentenceTranslation')||'').trim(); data.chunks=linesOf(String(fd.get('chunks')||''));
       if (item?.reading) data.reading = item.reading;
       if (item?.sentenceMeaning) data.sentenceMeaning = item.sentenceMeaning;
     }

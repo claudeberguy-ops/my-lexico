@@ -254,3 +254,76 @@ svg.ic.fill{fill:currentColor;stroke:none}
 .data-tools button:hover{color:var(--blue);border-color:var(--blue);transform:rotate(-.8deg)}
 .dt-msg{flex-basis:100%;text-align:center;color:var(--red);font-size:.9rem;min-height:1.2em}
 @media(max-width:560px){.add-btn{margin-left:0}.f-actions button{flex:1;justify-content:center}}
+
+/* ---------- capa do dia (v5.0): 31 capas anos 90 ---------- */
+.cover.themed{color:var(--cover-ink)}
+.cover.themed .cover-kicker{color:var(--cover-ink);opacity:.75}
+.cover.themed .by{color:var(--cover-accent)}
+.cover.themed .about{color:var(--cover-ink);opacity:.92;
+  background:color-mix(in srgb,var(--cover-ink) 12%,transparent);
+  border:1.5px solid color-mix(in srgb,var(--cover-ink) 35%,transparent);
+  border-radius:12px;padding:12px 18px;backdrop-filter:blur(2px)}
+.cover-title{margin:0;line-height:1.02;font-size:clamp(3rem,14vw,6rem);font-weight:800;
+  color:var(--cover-ink);text-shadow:3px 3px 0 var(--cover-accent),0 10px 26px rgba(0,0,0,.35);
+  transform:rotate(-1.2deg);max-width:94%}
+.cover-sub{font-family:var(--hand);font-size:clamp(1.05rem,4.6vw,1.45rem);
+  color:var(--cover-accent);margin-top:-8px;transform:rotate(-1deg)}
+.cover-deco{position:absolute;right:4%;top:5%;width:min(38vw,240px);height:auto;opacity:.3;
+  fill:none;stroke:var(--cover-accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;
+  transform:rotate(6deg);pointer-events:none}
+.cover.themed .open-btn{background:var(--cover-accent);border-color:var(--cover-ink);color:#14181f}
+.cover-nav{display:flex;align-items:center;gap:12px;margin-top:2px}
+.cover-nav button{width:40px;height:40px;border-radius:50%;font-size:1.5rem;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:2px solid var(--cover-ink);color:var(--cover-ink);
+  background:color-mix(in srgb,var(--cover-ink) 14%,transparent)}
+.cover-nav button:hover{background:var(--cover-accent);color:#14181f;transform:rotate(-3deg)}
+.cover-badge{font-family:Verdana,Geneva,sans-serif;font-size:.74rem;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--cover-ink);
+  border:1.5px dashed color-mix(in srgb,var(--cover-ink) 60%,transparent);
+  border-radius:999px;padding:6px 14px;
+  background:color-mix(in srgb,var(--cover-ink) 12%,transparent)}
+
+/* ---------- v5.0 design aprovado ---------- */
+.stickers{position:absolute;inset:0;pointer-events:none;z-index:1}
+.sticker{position:absolute;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+ font-size:1.5rem;background:#fffdf4;color:#c0392b;border:3px dashed #e06c1f;box-shadow:0 5px 12px rgba(0,0,0,.35)}
+.sticker.s1{left:7%;top:8%;transform:rotate(-12deg)} .sticker.s2{right:8%;top:14%;transform:rotate(10deg);color:#1f5fa8;border-color:#1f5fa8}
+.sticker.s3{left:9%;bottom:10%;transform:rotate(8deg);color:#1e7d4f;border-color:#1e7d4f}
+.sticker.s4{right:9%;bottom:12%;transform:rotate(-8deg);color:#5b3a8e;border-color:#5b3a8e}
+.book-bg{background:linear-gradient(90deg,transparent 49.6%,rgba(0,0,0,.18) 50%,transparent 50.4%),repeating-linear-gradient(#fdfcf5 0 31px,#b7cfe8 31px 32px)}
+.yinyang{position:relative;width:min(72vw,340px);aspect-ratio:1;border-radius:50%;overflow:hidden;
+ box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 4px #1d2129;transition:transform .8s ease}
+.yy{position:absolute;inset:0;width:50%;font-family:var(--hand);font-weight:800;font-size:1.35rem;line-height:1.15;color:#fff;
+ display:flex;align-items:center;justify-content:center;transition:all .8s ease}
+.yy-en{left:0;background:radial-gradient(circle at 100% 25%,#fff 0 17%,transparent 17.5%),linear-gradient(180deg,#2a6cb8,#14406e);border-radius:999px 0 0 999px}
+.yy-ja{right:0;background:radial-gradient(circle at 0% 75%,#fff 0 17%,transparent 17.5%),linear-gradient(180deg,#c94a3a,#8e2418);border-radius:0 999px 999px 0}
+.yinyang.expand-en .yy-en{width:100%;border-radius:50%} .yinyang.expand-en .yy-ja{opacity:0;transform:translateX(40%)}
+.yinyang.expand-ja .yy-ja{width:100%;border-radius:50%} .yinyang.expand-ja .yy-en{opacity:0;transform:translateX(-40%)}
+.menu-date{position:absolute;top:-34px;left:0;right:0;text-align:center;font-family:var(--hand);font-weight:700;color:#5a3a1e;text-transform:capitalize}
+.dot.stamp{width:92px;height:92px;font-family:var(--hand);font-weight:800;color:#fff;text-align:center;
+ display:flex;align-items:center;justify-content:center;border:3px dashed rgba(255,255,255,.75);outline:3px solid #1d2129;transform:rotate(-6deg)}
+.menu-sticker{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#fffdf4;border:2px dashed currentColor;
+ align-items:center;justify-content:center;font-size:1rem;vertical-align:-8px;transform:rotate(-8deg)}
+.tabs button.sel{transform:translateX(12px) scale(1.12);opacity:1;outline:3px solid #1d2129;box-shadow:4px 6px 14px rgba(0,0,0,.45);z-index:2}
+.word-type{font-style:italic;color:#1e7d4f;font-size:1.1rem;margin:2px 0}.pron{color:#5a6274;font-style:normal}
+.dict-sec{margin:14px 0}.dict-sec h3{font-family:var(--hand);margin:0 0 4px;color:#14406e;
+ background:linear-gradient(transparent 62%,var(--marker) 62%,var(--marker) 95%,transparent 95%);display:inline-block;padding:0 8px}
+.dict-sec p{margin:4px 0;line-height:1.6}
+.flow{display:flex;flex-direction:column;gap:22px;margin-top:18px}.flow-step h3{font-family:var(--hand);color:#14406e}
+.flow-letters{display:flex;flex-wrap:wrap;gap:6px}.flow-letters button{width:42px;height:42px;border-radius:50%;font-family:var(--hand);font-weight:800;border:2px solid #8a93a5;background:#fff}
+.flow-letters button.sel{outline:3px solid var(--red);color:var(--red);transform:scale(1.15) rotate(-4deg)}
+.flow-letters button:disabled{opacity:.25}
+.flow-words{display:flex;flex-wrap:wrap;gap:10px}.flow-words button{font-family:var(--hand);font-weight:800;font-size:1.25rem;padding:8px 20px;border:2.5px solid var(--ink);border-radius:999px;background:#fff;animation:pop-in .45s ease both}
+.flow-words button.sel{background:var(--marker);transform:rotate(-1.5deg) scale(1.06)}
+.flow-item{border:2px dashed #8a93a5;border-radius:14px;padding:14px 18px;margin:10px 0;background:rgba(255,255,255,.65);animation:pop-in .45s ease both}
+.flow-item strong{font-size:1.4rem}.pop-in{animation:fade .45s ease both}@keyframes pop-in{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.item-tools.small button{font-size:.82rem;padding:4px 12px}
+.text-tools{display:flex;gap:8px;justify-content:flex-end;margin:10px 0}.text-tools button{font-size:.78rem;font-family:Verdana,sans-serif;font-weight:700;
+ border:1.5px solid #8a93a5;border-radius:999px;padding:5px 12px;background:#fff;opacity:.85}
+.study-text mark.user-mark{background:linear-gradient(transparent 25%,#a8e6a1 25%,#a8e6a1 90%,transparent 90%)}
+.study-text.hide-marks mark{background:none;font-weight:inherit}
+.player.slim{position:sticky;bottom:8px;padding:9px 14px;margin-top:18px}.player.slim .player-title{font-size:.9rem;margin-bottom:6px}
+.player.slim .progress{height:7px}.player.slim .player-btns{margin-top:8px;gap:7px}
+.player.slim .player-btns button{padding:5px 13px;font-size:.9rem}.player.slim .play-btn{padding:6px 18px!important;font-size:1rem}
+@media(prefers-reduced-motion:reduce){.yinyang,.yy,.flow-words button,.flow-item{transition:none;animation:none}}

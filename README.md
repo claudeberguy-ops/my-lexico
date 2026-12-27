@@ -16,11 +16,21 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
    os dados das planilhas ficam espelhados em [`data.json`](data.json) — quando
    entrar palavra ou texto novo na planilha, o `data.json` é atualizado junto.
 
-## As telas
+## As telas (v5.0)
 
-- **Primeira tela:** a **capa do caderno de diário** — capa dura escura
-  (azul-marinho/grafite) com espiral, elástico e etiqueta pautada com
-  **My Lexico** em lettering, "By Berg" e a explicação do dicionário pessoal.
+Design de caderno feito à mão, caneta pincel na pauta, animações suaves: capa do dia com figurinhas, idioma yin-yang, menu com carimbo e data atual, verbete de dicionário, fluxo letra→palavra→item em Collocations/Chunks/Phrasal/Idioms e player discreto embaixo com grifo no Texto com áudio.
+
+- **Primeira tela:** a **capa do caderno** — e ela **muda a cada dia do mês**
+  (v5.0): são **31 capas** estilo cadernos escolares clássicos dos anos 90
+  (geométrico, espaço, corrida xadrez, grafite, surf, dinossauro, futebol,
+  synthwave, skate, mapa-múndi, camuflagem, pixel game, ondas japonesas,
+  vulcão, pirata, circuitos tech, eclipse…), uma para cada dia — dia 1 =
+  capa 1, …, dia 31 = capa 31. Ao abrir, o site carrega a capa do dia atual
+  (data do aparelho), com selinho "capa do dia N" e setinhas **‹ ›** para
+  folhear as outras (recarregar volta para a de hoje). As capas são
+  desenhadas em CSS/SVG no próprio código, sem imagens externas; todas
+  mantêm espiral, **My Lexico** em destaque, "By Berg" e a explicação do
+  dicionário pessoal.
 - Clicou em **Abrir o caderno** → a capa vira com animação de passada de folha →
   escolhe o idioma (**Inglês** ou **Japonês**) → **bolinha preta com setinhas**
   coloridas para as categorias. A opção sob o dedo/mouse fica destacada com
@@ -66,8 +76,8 @@ Dá para escrever direto no site, sem mexer na planilha:
 | Arquivo      | O que é                                            |
 |--------------|----------------------------------------------------|
 | `index.html` | Página única do site                               |
-| `style.css`  | Visual de caderno (capa, espiral, folhas, tabs), passada de folha, responsivo |
-| `app.js`     | Navegação, player de áudio e inserção manual       |
+| `style.css`  | Visual de caderno (capas do dia, espiral, folhas, tabs), passada de folha, responsivo |
+| `app.js`     | Navegação, capa do dia (31 temas), player de áudio e inserção manual |
 | `data.json`  | Dados vindos das planilhas (inglês e japonês)      |
 | `README.md`  | Este arquivo                                       |
 
@@ -94,4 +104,4 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v4.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v5.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
