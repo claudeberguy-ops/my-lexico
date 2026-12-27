@@ -3,6 +3,29 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.8 — 2026-12-26
+
+- **Títulos em letras recortadas de jornal** (só títulos, layout igual):
+  capa "My Lexico" + subtítulo "meu dicionário pessoal" + "By Berg"
+  (menores e legíveis), tela de idioma, "Opções", títulos das
+  categorias no menu inglês/japonês, título das telas de categoria e
+  títulos dos textos. Cada letra é um recorte com fonte, fundo e
+  rotação variados.
+- **Versão visível nas Opções** (My Lexico v5.0.8 · By Berg).
+- **Busca sem acento** ("espirito" acha "espírito") e **palavra exata
+  primeiro** nos resultados.
+- **Formulário japonês com exemplos em japonês** (ねこ, コーヒー, 猫,
+  おはようございます, 名詞・動詞・形容詞…), sem exemplos do inglês.
+- **Completar significado ao adicionar do texto**: campo de significado
+  no painel Dicionário; se entrar sem, aviso com "Completar agora"
+  abre a edição do item.
+- **Desfazer + confirmação própria**: apagar item/texto e restaurar
+  usam confirmação em papel pautado (sem confirm nativo) e oferecem
+  Desfazer.
+- **Player sem voz**: controles desabilitados com explicação quando o
+  aparelho/navegador não tem voz.
+- **Esc fecha** o menu de opções e os painéis do texto.
+
 ## v5.0.7 — 2026-12-26
 
 - **Ícones nostálgicos das categorias no menu** (só os ícones mudam, o

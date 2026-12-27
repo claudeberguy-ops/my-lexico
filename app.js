@@ -4,6 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
+const APP_VERSION = '5.0.8';
 const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
 function getCoverStyle() {
   try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
@@ -31,6 +32,73 @@ const GOJUON_ROWS = {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* busca sem acento/caixa: espirito acha espírito */
+const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/* título em letras recortadas de jornal (só títulos): cada letra um recorte
+   com fonte/fundo/rotação variados, legível; layout não muda */
+function ransom(text, cls = '') {
+  const t = String(text ?? '');
+  const letters = [...t].map((ch, i) => {
+    if (ch === ' ') return '<span class="rl-sp" aria-hidden="true"></span>';
+    const seed = (ch.codePointAt(0) * 7 + i * 13) % 12;
+    const rot = ((seed % 5) - 2) * 1.6;
+    const size = 0.92 + (seed % 3) * 0.07;
+    return `<span class="rl rl-${seed % 6}" aria-hidden="true" style="--r:${rot}deg;--s:${size}em">${esc(ch)}</span>`;
+  }).join('');
+  return `<span class="ransom ${cls}" role="text" aria-label="${esc(t)}">${letters}</span>`;
+}
+/* confirmação própria em papel pautado (sem confirm() nativo) + desfazer */
+function confirmDialog(message, okLabel = 'Apagar') {
+  return new Promise(resolve => {
+    document.querySelector('.modal-back')?.remove();
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal-paper" role="alertdialog" aria-modal="true" aria-label="Confirmar">
+      <p>${esc(message)}</p>
+      <div class="modal-actions"><button class="modal-cancel">Cancelar</button>
+      <button class="modal-ok danger">${esc(okLabel)}</button></div></div>`;
+    document.body.appendChild(back);
+    const done = v => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', onKey);
+    back.addEventListener('click', e => { if (e.target === back) done(false); });
+    back.querySelector('.modal-cancel').addEventListener('click', () => done(false));
+    back.querySelector('.modal-ok').addEventListener('click', () => done(true));
+    back.querySelector('.modal-cancel').focus();
+  });
+}
+function showToast(message, actionLabel = '', onAction = null) {
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div');
+  el.className = 'toast'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${esc(message)}</span>${actionLabel ? `<button class="toast-action">${esc(actionLabel)}</button>` : ''}<button class="toast-close" aria-label="Fechar">×</button>`;
+  document.body.appendChild(el);
+  const timer = setTimeout(() => el.remove(), 8000);
+  el.querySelector('.toast-close').addEventListener('click', () => { clearTimeout(timer); el.remove(); });
+  el.querySelector('.toast-action')?.addEventListener('click', () => { clearTimeout(timer); el.remove(); onAction?.(); });
+}
+/* apaga com confirmação própria e oferece desfazer (restaura a base) */
+async function deleteWithUndo(message, applyDelete, rerender) {
+  if (!await confirmDialog(message)) return false;
+  const snapshot = JSON.stringify(DATA);
+  applyDelete(); saveLocal(); rerender();
+  showToast('Apagado.', 'Desfazer', () => { DATA = JSON.parse(snapshot); saveLocal(); rerender(); });
+  return true;
+}
+/* Esc fecha opções/painéis abertos */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const panel = document.getElementById('options-panel');
+  if (panel && !panel.hidden) {
+    panel.hidden = true;
+    document.getElementById('options-btn')?.setAttribute('aria-expanded', 'false');
+    document.getElementById('options-btn')?.focus();
+  }
+  document.querySelectorAll('.foot-pop:not([hidden])').forEach(x => x.hidden = true);
+  document.querySelectorAll('.icon-btn[aria-expanded="true"]').forEach(x => {
+    x.setAttribute('aria-expanded', 'false'); x.classList.remove('on');
+  });
+});
 
 /* ---------- persistência (localStorage) ---------- */
 function validData(d) {
@@ -139,7 +207,7 @@ function dataTools() {
     <button class="options-btn" id="options-btn" aria-label="Opções do app"
       aria-haspopup="true" aria-expanded="false" title="Opções">${ICON.gear}</button>
     <div class="options-panel" id="options-panel" role="menu" aria-label="Opções do app" hidden>
-      <p class="options-title">Opções</p>
+      <p class="options-title">${ransom('Opções', 'ransom-sm')}</p>
       <p class="options-label">Papel de parede da capa</p>
       <div class="cover-style-row" role="group" aria-label="Papel de parede da capa">
         <button id="cover-style-caderno" aria-pressed="${getCoverStyle() === 'caderno'}"
@@ -152,6 +220,7 @@ function dataTools() {
       <button role="menuitem" id="dt-restore">${ICON.restore} Restaurar original</button>
       <input type="file" id="dt-file" accept="application/json,.json" hidden>
       <span class="dt-msg" id="dt-msg" role="status"></span>
+      <p class="options-version">My Lexico v${APP_VERSION} · By Berg</p>
     </div>
   </div>`;
 }
@@ -190,10 +259,13 @@ function bindDataTools(rerender) {
       rerender();
     });
   });
-  document.getElementById('dt-restore')?.addEventListener('click', () => {
-    if (!confirm('Restaurar os dados originais do data.json? As inserções manuais salvas neste aparelho serão apagadas.')) return;
-    if (restoreData()) rerender();
-    else if (msg) msg.textContent = 'Não consegui carregar o data.json original para restaurar.';
+  document.getElementById('dt-restore')?.addEventListener('click', async () => {
+    if (!await confirmDialog('Restaurar os dados originais do data.json? As inserções manuais salvas neste aparelho serão apagadas.', 'Restaurar')) return;
+    const snapshot = JSON.stringify(DATA);
+    if (restoreData()) {
+      rerender();
+      showToast('Dados originais restaurados.', 'Desfazer', () => { DATA = JSON.parse(snapshot); saveLocal(); rerender(); });
+    } else if (msg) msg.textContent = 'Não consegui carregar o data.json original para restaurar.';
   });
 }
 
@@ -434,9 +506,9 @@ function showHome(choosing = false) {
         <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span><span class="sticker s3">✎</span><span class="sticker s4">あ</span></div>${paisagem ? sceneSVG(cv) : `<svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>`}
         <div class="cover-inner">
           <div class="cover-kicker">${paisagem ? 'Paisagem do dia' : 'Caderno de estudos'}</div>
-          <div class="cover-label"><h1 style="font-family:${FONT[cv.font]}">My Lexico</h1>
-          <div class="sub">meu dicionário pessoal</div></div>
-          <div class="by">By Berg</div>
+          <div class="cover-label"><h1>${ransom('My Lexico', 'ransom-cover')}</h1>
+          <div class="sub">${ransom('meu dicionário pessoal', 'ransom-sub')}</div></div>
+          <div class="by">${ransom('By Berg', 'ransom-by')}</div>
           <p class="about">Inglês e japonês: palavras, collocations, chunks, phrasal verbs,
           idioms e textos com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
           <button class="open-btn" id="open">${ICON.book} Abrir o caderno</button>
@@ -466,7 +538,7 @@ function showHome(choosing = false) {
       <section class="page flip book-bg">
         <button class="back lang-back" id="lang-back">${ICON.back} voltar</button>
         <div class="home yin-wrap">
-          <h1>My Lexico</h1><div class="by">By Berg</div>
+          <h1>${ransom('My Lexico')}</h1><div class="by">${ransom('By Berg', 'ransom-by')}</div>
           <div class="yinyang" role="group" aria-label="Escolher idioma">
             <svg class="yy-svg" viewBox="0 0 100 100" aria-hidden="true">
               <path d="M50 2 A48 48 0 0 0 50 98 A24 24 0 0 1 50 50 A24 24 0 0 0 50 2 Z" fill="#1f5fa8"/>
@@ -521,8 +593,8 @@ function showMenu() {
   const DOODLE = CAT_ICON[lang] || CAT_ICON.en;
   const items = cats.map((c,i)=>{
     const [x,y]=POS[i%POS.length];
-    const words=esc(c.title).split(' ');
-    const label=words.length>1?`<span class="brush">${words[0]}</span><span class="brush-sub">${words.slice(1).join(' ')}</span>`:`<span class="brush">${words[0]}</span>`;
+    const words=c.title.split(' ');
+    const label=words.length>1?`<span class="brush">${ransom(words[0],'ransom-menu')}</span><span class="brush-sub">${ransom(words.slice(1).join(' '),'ransom-menu-sub')}</span>`:`<span class="brush">${ransom(words[0],'ransom-menu')}</span>`;
     return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" style="left:${x}%;top:${y}%;animation-delay:${i*45}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span></button>`;
   }).join('');
   const arrows = cats.map((c,i)=>{
@@ -573,24 +645,26 @@ function bindSearch() {
 function showSearch(query = '') {
   stopAudio();
   const L = DATA.languages[lang];
-  const q = query.trim().toLowerCase();
+  const q = fold(query.trim());
   const hits = [];
   if (q) {
+    const rank = name => { const n = fold(name); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3; };
     for (const c of L.categories) for (const i of c.items || [])
       if ([i.term, i.headword, i.reading, i.meaning, i.definition, i.sentence]
-          .some(v => v && String(v).toLowerCase().includes(q)))
-        hits.push({ cat: c, item: i });
+          .some(v => v && fold(v).includes(q)))
+        hits.push({ cat: c, item: i, rank: rank(i.term) });
     (L.texts || []).forEach((t, idx) => {
-      if ((t.title + ' ' + t.text).toLowerCase().includes(q))
-        hits.push({ text: t, idx });
+      if (fold(t.title + ' ' + t.text).includes(q))
+        hits.push({ text: t, idx, rank: rank(t.title) });
     });
+    hits.sort((a, b) => a.rank - b.rank);
   }
   app.innerHTML = `
     <div class="book">${spiral()}
     <section class="page flip">
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} menu</button>
-      <h1>Buscar</h1>
+      <h1>${ransom('Buscar')}</h1>
     </header>
     <input class="global-search" id="global-search" type="search" autocomplete="off"
       placeholder="palavra, significado, texto…" value="${esc(query)}"
@@ -669,7 +743,7 @@ function showCategory(cat, letter = null, selected = null) {
     <section class="page flip">
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} menu</button>
-      <h1>${esc(cat.title)}</h1>
+      <h1>${ransom(cat.title)}</h1>
       ${searchBtn()}
       <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button>
     </header>
@@ -719,11 +793,10 @@ function showCategory(cat, letter = null, selected = null) {
       current.learned = !current.learned; saveLocal(); showCategory(cat, letter, current.term);
     });
     document.getElementById('edit-item').addEventListener('click', () => showItemForm(cat, current));
-    document.getElementById('del-item').addEventListener('click', () => {
-      if (!confirm(`Apagar “${current.term}” de ${cat.title}?`)) return;
-      cat.items = cat.items.filter(i => i !== current);
-      saveLocal(); showCategory(cat, letter);
-    });
+    document.getElementById('del-item').addEventListener('click', () =>
+      deleteWithUndo(`Apagar “${current.term}” de ${cat.title}?`,
+        () => { cat.items = cat.items.filter(i => i !== current); },
+        () => showCategory(cat, letter)));
   }
   app.querySelectorAll('[data-letter]').forEach(b =>
     b.addEventListener('click', () => showCategory(cat, b.dataset.letter || null)));
@@ -780,7 +853,7 @@ function showFlowCategory(cat, letter=null, word=null){
   const chosen=word?items.filter(i=>flowWordsOf(i)
     .some(w=>w.toLowerCase()===String(word).toLowerCase())):[];
   app.innerHTML=`<div class="book">${spiral()}${tabsNav(cat.id)}<section class="page flip">
-    <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${esc(cat.title)}</h1>${searchBtn()}
+    <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${ransom(cat.title)}</h1>${searchBtn()}
     <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
     ${items.length ? '' : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item — primeiro a palavra base, depois o item inteiro.</p>`}
     <div class="flow">
@@ -791,11 +864,11 @@ function showFlowCategory(cat, letter=null, word=null){
   document.getElementById('back').addEventListener('click',showMenu); bindTabs(); bindSearch();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
   app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
-  document.getElementById('flow-search')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();app.querySelectorAll('[data-fw]').forEach(b=>b.style.display=b.dataset.fw.toLowerCase().includes(q)?'':'none');});
+  document.getElementById('flow-search')?.addEventListener('input',e=>{const q=fold(e.target.value);app.querySelectorAll('[data-fw]').forEach(b=>b.style.display=fold(b.dataset.fw).includes(q)?'':'none');});
   app.querySelectorAll('[data-fw]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,letter,b.dataset.fw)));
   app.querySelectorAll('[data-learned]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.learned); it.learned=!it.learned; saveLocal(); showFlowCategory(cat,letter,word);}));
   app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
-  app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); if(confirm(`Apagar “${it.term}”?`)){cat.items=cat.items.filter(i=>i!==it);saveLocal();showFlowCategory(cat,letter,word);}}));
+  app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); deleteWithUndo(`Apagar “${it.term}”?`,()=>{cat.items=cat.items.filter(i=>i!==it);},()=>showFlowCategory(cat,letter,word));}));
 }
 
 /* ---------- texto com áudio ---------- */
@@ -822,7 +895,7 @@ function showTextList() {
     <section class="page flip">
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} menu</button>
-      <h1>Texto com áudio</h1>
+      <h1>${ransom('Texto com áudio')}</h1>
       ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
@@ -831,7 +904,7 @@ function showTextList() {
     ${texts.length ? `<ul class="text-list">${texts.map((t, i) => `
       <li class="text-row ${t.studied ? 'studied' : ''}">
         <button class="text-open" data-open="${i}">
-          <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${esc(t.title)}</span>
+          <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${ransom(t.title, 'ransom-text')}</span>
           <span class="text-meta">${(t.newWords || []).filter(w => !isLearned(w)).length} palavra(s) nova(s)${t.anki ? ' · no Anki' : ''}</span>
         </button>
         <button class="studied-toggle" data-studied="${i}" aria-pressed="${!!t.studied}"
@@ -867,11 +940,11 @@ function showText() {
     <section class="page flip">
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} textos</button>
-      <h1>Texto com áudio</h1>
+      <h1>${ransom('Texto com áudio')}</h1>
       ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
-    <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${esc(t.title)}</span></h2>
+    <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${ransom(t.title, 'ransom-text-title')}</span></h2>
     <div class="text-grid">
       <p class="study-text">${highlight(t.text, [...unknown, ...(t.userMarks || [])])}</p>
       <aside class="new-words">
@@ -906,6 +979,7 @@ function showText() {
         <label class="sel-label" for="dict-cat">adicionar selecionado em</label>
         <select id="dict-cat">${L.categories.filter(c => c.type !== 'texts').map(c =>
           `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select>
+        <input id="dict-meaning" type="text" autocomplete="off" placeholder="significado (PT) — completa agora ou depois">
         <button id="sel-add-dict">${ICON.plus} adicionar</button>
         <span class="dt-msg" id="sel-msg" role="status"></span>
       </div>
@@ -938,17 +1012,33 @@ function showText() {
       showText();
     }));
   document.getElementById('edit-text').addEventListener('click', () => showTextForm(t));
-  document.getElementById('del-text').addEventListener('click', () => {
-    if (!confirm(`Apagar o texto “${t.title}”?`)) return;
-    L.texts = L.texts.filter(x => x !== t);
-    textIndex = Math.max(0, Math.min(textIndex, L.texts.length - 1));
-    saveLocal(); showTextList();
-  });
+  document.getElementById('del-text').addEventListener('click', () =>
+    deleteWithUndo(`Apagar o texto “${t.title}”?`, () => {
+      L.texts = L.texts.filter(x => x !== t);
+      textIndex = Math.max(0, Math.min(textIndex, L.texts.length - 1));
+    }, showTextList));
   document.getElementById('prev').addEventListener('click', () => { textIndex--; showText(); });
   document.getElementById('next').addEventListener('click', () => { textIndex++; showText(); });
   document.getElementById('play').addEventListener('click', () => togglePlay(t));
   document.getElementById('fwd').addEventListener('click', () => advance(t));
   document.getElementById('restart').addEventListener('click', () => speakFrom(t, 0));
+  /* sem voz no aparelho: desabilita e explica, em vez de botão morto */
+  const updateVoiceUI = () => {
+    const hasVoice = nativeTts() || ('speechSynthesis' in window && speechSynthesis.getVoices().length > 0);
+    for (const id of ['play', 'restart', 'fwd']) {
+      const b = document.getElementById(id);
+      if (b) { b.disabled = !hasVoice; b.title = hasVoice ? b.title : 'Sem voz disponível neste aparelho/navegador'; }
+    }
+    if (!hasVoice) {
+      const pt = document.getElementById('ptime');
+      if (pt) pt.textContent = 'sem voz neste aparelho';
+    }
+    return hasVoice;
+  };
+  if (!updateVoiceUI() && 'speechSynthesis' in window) {
+    speechSynthesis.addEventListener?.('voiceschanged', updateVoiceUI, { once: true });
+    setTimeout(updateVoiceUI, 800);
+  }
   const pop = (btnId, popId) => document.getElementById(btnId).addEventListener('click', e => {
     const el = document.getElementById(popId);
     const open = el.hidden;
@@ -974,25 +1064,35 @@ function showText() {
   const phrase = () => (window.getSelection()?.toString().trim() || lastSelection || '');
   const needPhrase = () => {
     const ph = phrase();
-    if (!ph) alert('Seleciona uma palavra ou trecho do texto primeiro.');
+    if (!ph) showToast('Seleciona uma palavra ou trecho do texto primeiro.');
     return ph;
   };
   const chosenCat = () => L.categories.find(c => c.id === document.getElementById('dict-cat').value);
   const addToDict = (ph, learned) => {
+    const meaning = document.getElementById('dict-meaning')?.value.trim() || '';
     let hit = findVocab(L, ph);
     if (!hit) {
       const cat = chosenCat();
-      const item = { term: ph, meaning: '(significado a preencher)', sentence: '',
+      const item = { term: ph, meaning: meaning || '(significado a preencher)', sentence: '',
         anki: false, learned, fromText: t.title };
       (cat.items = cat.items || []).push(item);
       hit = { cat, item };
-    } else hit.item.learned = learned;
+    } else {
+      hit.item.learned = learned;
+      if (meaning && (!hit.item.meaning || hit.item.meaning === '(significado a preencher)'))
+        hit.item.meaning = meaning;
+    }
     return hit;
+  };
+  const offerComplete = hit => {
+    if (hit.item.meaning && hit.item.meaning !== '(significado a preencher)') return;
+    showToast(`“${hit.item.term}” entrou sem significado.`, 'Completar agora',
+      () => showItemForm(hit.cat, hit.item));
   };
   document.getElementById('sel-unknown').addEventListener('click', () => {
     const ph = needPhrase(); if (!ph) return;
     t.newWords = [...new Set([...(t.newWords || []), ph])];
-    addToDict(ph, false); saveLocal(); showText();
+    const hit = addToDict(ph, false); saveLocal(); showText(); offerComplete(hit);
   });
   document.getElementById('sel-known').addEventListener('click', () => {
     const ph = needPhrase(); if (!ph) return;
@@ -1007,6 +1107,7 @@ function showText() {
       t.newWords = [...new Set([...(t.newWords || []), ph])];
     saveLocal();
     document.getElementById('sel-msg').textContent = `“${ph}” em ${hit.cat.title} ✓`;
+    offerComplete(hit);
   });
   document.getElementById('mark-btn').addEventListener('click', () => {
     const ph = needPhrase(); if (!ph) return;
@@ -1076,7 +1177,13 @@ function speakFrom(t, sentenceIdx) {
     };
     /* Erro de voz NÃO avança: antes, cada frase errava e pulava pra
        seguinte, o player ia direto pro fim (00:48/00:48) sem som. */
-    const voiceError = () => resetPlayer('sem voz neste aparelho/navegador');
+    const voiceError = () => {
+      resetPlayer('sem voz neste aparelho/navegador');
+      for (const id of ['play', 'restart', 'fwd']) {
+        const b = document.getElementById(id);
+        if (b) { b.disabled = true; b.title = 'Sem voz disponível neste aparelho/navegador'; }
+      }
+    };
     if (nativeTts()) {
       const id = ++ttsSeq;
       player.ttsId = id;
@@ -1140,7 +1247,7 @@ function formShell(title, backLabel, body) {
     <section class="page flip">
       <header class="cat-head">
         <button class="back" id="f-back">${ICON.back} ${backLabel}</button>
-        <h1>${esc(title)}</h1>
+        <h1>${ransom(title)}</h1>
       </header>
       <form class="entry-form" id="entry-form" novalidate>
         ${body}
@@ -1168,18 +1275,19 @@ function showItemForm(cat, item) {
     : ({ 'palavras-soltas': 'Palavra (EN)', 'collocations': 'Collocation',
     'chunks': 'Chunk', 'phrasal-verbs': 'Phrasal verb', 'idioms': 'Idiom' }[cat.id] || 'Item');
   formShell(editing ? `Editar em ${cat.title}` : `Novo item em ${cat.title}`, 'voltar', `
-    ${isFlow ? field('Palavra base', `<input name="headword" autocomplete="off" value="${esc(item?.headword || '')}" placeholder="ex.: hand, kitchen">`,
-      'Primeiro a palavra base sozinha (hand): é ela que aparece no passo 2. Depois o item inteiro (hand-painted art), que só aparece no passo 3. Vazio = derivar do item.') : ''}
-    ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}" placeholder="${isFlow ? 'ex.: hand-painted art' : ''}">`)}
-    ${ja ? field('Leitura / furigana (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}">`,
+    ${isFlow ? field('Palavra base', `<input name="headword" autocomplete="off" value="${esc(item?.headword || '')}" placeholder="${ja ? 'ex.: おはよう' : 'ex.: hand, kitchen'}">`,
+      ja ? 'Primeiro a palavra base sozinha (おはよう): é ela que aparece no passo 2. Depois a expressão inteira (おはようございます). Vazio = derivar do item.'
+         : 'Primeiro a palavra base sozinha (hand): é ela que aparece no passo 2. Depois o item inteiro (hand-painted art), que só aparece no passo 3. Vazio = derivar do item.') : ''}
+    ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}" placeholder="${ja ? ({hiragana:'ex.: ねこ',katakana:'ex.: コーヒー',kanji:'ex.: 猫',expressoes:'ex.: おはようございます'}[cat.id] || 'ex.: ねこ') : (isFlow ? 'ex.: hand-painted art' : 'ex.: realm')}">`)}
+    ${ja ? field('Leitura / furigana (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}" placeholder="ex.: ねこ">`,
       'É pela leitura que entra na ordem gojūon.') : ''}
-    ${field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="noun, verb, substantivo…">`)}
+    ${field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="${ja ? '名詞、動詞、形容詞… (substantivo, verbo…)' : 'noun, verb, substantivo…'}">`)}
     ${!ja?field('Pronúncia',`<input name="pronunciation" autocomplete="off" value="${esc(item?.pronunciation||'')}" placeholder="/…/">`):''}
     ${!ja?field('Definição (EN)',`<textarea name="definition" rows="2">${esc(item?.definition||'')}</textarea>`):''}
-    ${field('Significado (PT) *', `<input name="meaning" required autocomplete="off" value="${esc(item?.meaning || '')}">`)}
+    ${field('Significado (PT) *', `<input name="meaning" required autocomplete="off" value="${esc(item?.meaning || '')}" placeholder="${ja ? 'ex.: gato' : 'ex.: reino, domínio'}">`)}
     ${field(ja ? 'Frase de exemplo' : 'Frase simples',
-      `<textarea name="sentence" rows="2">${esc(item?.sentence || '')}</textarea>`)}
-    ${ja ? field('Significado da frase', `<textarea name="sentenceMeaning" rows="2">${esc(item?.sentenceMeaning || '')}</textarea>`) : ''}
+      `<textarea name="sentence" rows="2" placeholder="${ja ? 'ex.: 猫が好きです。' : 'ex.: The realm is vast.'}">${esc(item?.sentence || '')}</textarea>`)}
+    ${ja ? field('Significado da frase', `<textarea name="sentenceMeaning" rows="2" placeholder="ex.: Eu gosto de gatos.">${esc(item?.sentenceMeaning || '')}</textarea>`) : ''}
     ${!ja?field('Tradução da frase',`<textarea name="sentenceTranslation" rows="2">${esc(item?.sentenceTranslation||'')}</textarea>`):''}
     ${!ja?field('Chunks',`<textarea name="chunks" rows="2">${esc((item?.chunks||[]).join('\n'))}</textarea>`,'Um por linha, no máximo 2 aparecem.'):''}
     ${!ja ? field('Collocations', `<textarea name="collocations" rows="2">${esc((item?.collocations || []).join('\n'))}</textarea>`,

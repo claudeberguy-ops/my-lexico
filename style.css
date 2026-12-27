@@ -504,3 +504,42 @@ svg.ic.fill{fill:currentColor;stroke:none}
   box-shadow:0 10px 24px rgba(0,0,0,.28)}
 /* engrenagem reconhecível, um pouco maior */
 .options-btn .ic{width:25px;height:25px}
+
+/* ---------- títulos em letras recortadas de jornal (só títulos) ---------- */
+.ransom{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;line-height:1.25;vertical-align:middle}
+.ransom .rl{display:inline-block;font-size:var(--s,1em);transform:rotate(var(--r,0deg));
+  padding:.02em .14em;border-radius:2px;box-shadow:0 1px 2px rgba(20,20,40,.28);
+  color:#1b1b22;text-transform:none;letter-spacing:0}
+.ransom .rl-sp{display:inline-block;width:.38em}
+.rl-0{background:#fffdf4;font-family:Georgia,'Times New Roman',serif;font-weight:800}
+.rl-1{background:#1b1b22;color:#fffdf4;font-family:Arial,Helvetica,sans-serif;font-weight:900}
+.rl-2{background:#f6c177;font-family:'Courier New',monospace;font-weight:700}
+.rl-3{background:#dbeafe;font-family:Verdana,Geneva,sans-serif;font-weight:800}
+.rl-4{background:#f9d976;font-family:Impact,'Arial Black',sans-serif;font-weight:400}
+.rl-5{background:#f3e5d8;font-family:'Palatino Linotype',Palatino,serif;font-style:italic;font-weight:700}
+.ransom-cover{font-size:.82em}
+.ransom-sub{font-size:.78em}
+.ransom-by{font-size:.72em}
+.ransom-menu{font-size:.8em}
+.ransom-menu-sub{font-size:.78em}
+.ransom-sm{font-size:.85em}
+.ransom-text{font-size:.82em;justify-content:flex-start}
+.ransom-text-title{font-size:.9em;justify-content:flex-start}
+.cover-label .sub .ransom,.by .ransom{justify-content:center}
+.menu-item.hand .brush,.menu-item.hand .brush-sub{background:none;border-bottom:none;padding:0}
+.options-version{margin:8px 0 0 14px;font-size:.82rem;color:#5a6274;font-family:var(--hand)}
+#dict-meaning{flex:1 1 180px;min-width:140px;padding:7px 10px;border:2px dashed #8a93a5;border-radius:10px;background:#fffdf4;font:inherit;font-size:.92rem}
+
+/* confirmação própria + toast desfazer */
+.modal-back{position:fixed;inset:0;background:rgba(18,22,38,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:18px}
+.modal-paper{background:repeating-linear-gradient(#fffdf4,#fffdf4 27px,#dbe4f5 28px);border:2px solid #14206b;border-radius:6px;
+  box-shadow:0 10px 28px rgba(0,0,0,.35);max-width:420px;width:100%;padding:22px 22px 18px;transform:rotate(-.6deg)}
+.modal-paper p{margin:0 0 18px;font-size:1.05rem;color:#14213d;line-height:1.45}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.modal-actions button{font:inherit;font-weight:700;padding:9px 18px;border-radius:999px;border:2px solid #14206b;background:#fffdf4;cursor:pointer}
+.modal-actions .modal-ok.danger{background:#c0392b;border-color:#7b1d12;color:#fff}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) rotate(-.5deg);z-index:61;
+  display:flex;align-items:center;gap:12px;background:#fff8d6;border:2px solid #14206b;border-radius:6px;
+  box-shadow:0 8px 22px rgba(0,0,0,.3);padding:10px 14px;max-width:min(92vw,520px);color:#14213d}
+.toast-action{font:inherit;font-weight:800;background:none;border:none;color:#b3540a;cursor:pointer;text-decoration:underline;padding:2px}
+.toast-close{font:inherit;background:none;border:none;cursor:pointer;font-size:1.1rem;padding:2px 4px}
