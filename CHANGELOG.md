@@ -3,6 +3,15 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.1.1 — 2026-12-27
+
+- **Importar Anki corrigido** (erro "SQLite: página de tabela inválida
+  (tipo 10)"): tabelas do Anki sem rowid (`decks`, `fields` no formato
+  novo) moram numa b-tree de índice, e o leitor só conhecia páginas de
+  tabela. Agora lê os quatro tipos de página (interior/folha de tabela
+  e de índice), incluindo os registros das páginas interiores de
+  índice e payloads grandes com overflow.
+
 ## v5.1.0 — 2026-12-26
 
 - **Importar Anki (.apkg)** nas Opções: escolhe o arquivo gerado no

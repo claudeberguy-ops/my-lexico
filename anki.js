@@ -527,51 +527,75 @@ function parseSqlite(input) {
     }
     return values;
   }
-  function payloadOf(pg, cellOff) {
-    let [payloadLen, p] = varint(pg, cellOff);
-    const [, afterRowid] = varint(pg, p); p = afterRowid;
-    const maxLocal = usable - 35;
+  const u32be = (pg, o) => pg[o] * 16777216 + pg[o + 1] * 65536 + pg[o + 2] * 256 + pg[o + 3];
+  /* payload de uma célula a partir de p (logo após o varint do tamanho);
+     a conta do que fica local muda entre tabela e índice (file format §1.6) */
+  function payloadAt(pg, p, payloadLen, isIndex) {
+    const maxLocal = isIndex ? Math.floor((usable - 12) * 64 / 255) - 23 : usable - 35;
     if (payloadLen <= maxLocal) return pg.subarray(p, p + payloadLen);
     const minLocal = Math.floor((usable - 12) * 32 / 255) - 23;
     let local = minLocal + ((payloadLen - minLocal) % (usable - 4));
     if (local > maxLocal) local = minLocal;
     const parts = [pg.subarray(p, p + local)];
     let got = local;
-    let overflowPage = u32(pg, p + local) ? (pg[p + local] * 16777216 + pg[p + local + 1] * 65536 + pg[p + local + 2] * 256 + pg[p + local + 3]) : 0;
-    while (overflowPage && got < payloadLen) {
+    let overflowPage = u32be(pg, p + local);
+    const seenOverflow = new Set();
+    while (overflowPage && got < payloadLen && !seenOverflow.has(overflowPage)) {
+      seenOverflow.add(overflowPage);
       const op = page(overflowPage);
       const take = Math.min(usable - 4, payloadLen - got);
       parts.push(op.subarray(4, 4 + take));
       got += take;
-      overflowPage = op[0] * 16777216 + op[1] * 65536 + op[2] * 256 + op[3];
+      overflowPage = u32be(op, 0);
     }
     const full = new Uint8Array(payloadLen);
     let at = 0;
     for (const part of parts) { full.set(part.subarray(0, payloadLen - at), at); at += part.length; }
     return full;
   }
-  function tableRows(rootPage, out = []) {
+  /* Percorre a b-tree da raiz. Tipos de página (decimal no erro antigo):
+     5 = interior de tabela, 13 = folha de tabela,
+     2 = interior de índice, 10 = folha de índice.
+     Tabela WITHOUT ROWID (várias do Anki schema 18) mora numa b-tree de
+     índice: a célula não tem rowid, só o registro — e nas páginas
+     interiores de índice o registro da célula divisória também é linha. */
+  function tableRows(rootPage, out = [], seenPages = new Set()) {
+    if (!rootPage || seenPages.has(rootPage)) return out;
+    seenPages.add(rootPage);
     const pg = page(rootPage);
+    if (!pg.length) return out;
     const hdr = rootPage === 1 ? 100 : 0;
     const type = pg[hdr];
+    if (type === 0) return out; // página vazia (tabela sem linhas)
     const nCells = (pg[hdr + 3] << 8) | pg[hdr + 4];
-    const cellPtr = i => { const o = hdr + (type === 0x05 ? 12 : 8) + i * 2; return (pg[o] << 8) | pg[o + 1]; };
-    if (type === 0x05) { // interior
-      for (let i = 0; i < nCells; i++) {
-        const o = cellPtr(i);
-        tableRows(pg[o] * 16777216 + pg[o + 1] * 65536 + pg[o + 2] * 256 + pg[o + 3], out);
-      }
-      const r = hdr + 8;
-      tableRows(pg[r] * 16777216 + pg[r + 1] * 65536 + pg[r + 2] * 256 + pg[r + 3], out);
-    } else if (type === 0x0d) { // folha
+    const interior = type === 0x05 || type === 0x02;
+    const cellPtr = i => { const o = hdr + (interior ? 12 : 8) + i * 2; return (pg[o] << 8) | pg[o + 1]; };
+    if (type === 0x05) { // interior de tabela: filho + chave rowid
+      for (let i = 0; i < nCells; i++) tableRows(u32be(pg, cellPtr(i)), out, seenPages);
+      tableRows(u32be(pg, hdr + 8), out, seenPages); // filho mais à direita
+    } else if (type === 0x0d) { // folha de tabela: tamanho + rowid + registro
       for (let i = 0; i < nCells; i++) {
         const cellOff = cellPtr(i);
-        const [, afterLen] = varint(pg, cellOff);
-        const [rowid] = varint(pg, afterLen);
-        out.push({ rowid, values: record(payloadOf(pg, cellOff)) });
+        const [payloadLen, afterLen] = varint(pg, cellOff);
+        const [rowid, p] = varint(pg, afterLen);
+        out.push({ rowid, values: record(payloadAt(pg, p, payloadLen, false)) });
+      }
+    } else if (type === 0x02) { // interior de índice: filho + tamanho + registro
+      for (let i = 0; i < nCells; i++) {
+        const o = cellPtr(i);
+        tableRows(u32be(pg, o), out, seenPages);
+        const [payloadLen, p] = varint(pg, o + 4);
+        out.push({ rowid: null, values: record(payloadAt(pg, p, payloadLen, true)) });
+      }
+      tableRows(u32be(pg, hdr + 8), out, seenPages);
+    } else if (type === 0x0a) { // folha de índice: tamanho + registro
+      for (let i = 0; i < nCells; i++) {
+        const cellOff = cellPtr(i);
+        const [payloadLen, p] = varint(pg, cellOff);
+        out.push({ rowid: null, values: record(payloadAt(pg, p, payloadLen, true)) });
       }
     } else {
-      throw new Error('SQLite: página de tabela inválida (tipo ' + type + ').');
+      throw new Error('SQLite: página inválida (tipo ' + type + ').');
     }
     return out;
   }
