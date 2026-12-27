@@ -3,6 +3,61 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.4 — 2026-12-26
+
+- **Papel de parede da capa no menu de opções**: dá pra escolher
+  **Caderno** (padrão, as 31 capas do dia) ou **Paisagem** (31 paisagens,
+  uma por dia do mês — praia, montanha, floresta, deserto, aurora...),
+  desenhadas em gradiente + SVG, sem imagens externas. Mesmo layout da
+  capa (etiqueta, botão, figurinhas, setinhas pra folhear), fonte/cor
+  adaptando a cada paisagem. A escolha fica salva no aparelho.
+- **Menu de opções do app**: Exportar data.json, Importar data.json e
+  Restaurar original saíram do rodapé do menu e foram para um botão
+  discreto de engrenagem no canto da página (inglês e japonês), que abre
+  um painelzinho de papel pautado desenhado à mão. Funções iguais.
+- **MENU centralizado** no círculo do menu (inglês e japonês): idioma
+  (English/日本語) volta a aparecer e MENU fica no centro, linhas laranja
+  equilibradas.
+
+- **Rodapé do Texto com áudio no modelo aprovado pelo Berg** (ícones um
+  pouquinho menores que a prévia): fileira de botõezinhos redondos
+  desenhados à mão — **Editar, Excluir, Anki, Destacar, Dicionário,
+  Tags**. Destacar abre as opções de seleção (não sei / já sabia / grifar
+  seleção / já estudei); Dicionário abre a escolha de categoria pra
+  adicionar o selecionado; Anki alterna Sim/Não; Tags mostra/oculta
+  etiquetas e grifos. Todas as funções da v5.0.3 continuam ligadas.
+- **Barrinha do player menor, no rodapé da tela**: barra escura slim com
+  linha de progresso laranja no topo, anterior, play redondo branco,
+  fone (ouvir do começo), avançar frase, próximo, título e tempo
+  decorrido/total. Layout da v4 mantido; APK regerado com esta versão.
+
+## v5.0.3 — 2026-12-26
+
+Correções pedidas pelo Berg (sem release ainda):
+
+- **Texto com áudio abre na lista de textos já estudados** (inglês e
+  japonês): tocar no título abre o texto; botão "🖍 grifar: estudado?"
+  marca/desmarca se já foi estudado — título fica grifado de marcador e a
+  marca fica salva na base do aparelho. Dentro do texto também dá pra
+  grifar/desmarcar, e "voltar" retorna pra lista.
+- **Palavra já aprendida não grifa no texto**: botão "✓ já aprendi" no
+  verbete, nos itens de Collocations/Chunks/Phrasal/Idioms/Expressões, no
+  formulário e na listinha "Palavras que eu não sabia". Só o vocabulário
+  ainda não aprendido fica grifado; aprendidas aparecem sem grifo.
+- **Vocabulário do texto aparece nas categorias**: palavra nova de um
+  texto que ainda não está em nenhuma categoria entra automaticamente
+  (Palavras soltas no inglês; Hiragana/Katakana/Kanji/Expressões no
+  japonês), sem duplicar o que já existe.
+- Rodapé do texto (discreto, player continua bem embaixo): Editar texto,
+  Apagar texto, **Está no Anki: Sim/Não** (toca pra alternar), selecionar
+  palavra/trecho e marcar **não sei** (entra nas palavras novas e grifa) ou
+  **já sabia** (sai do grifo), grifar seleção, mostrar/ocultar
+  etiquetas/grifos e **adicionar selecionado ao dicionário** escolhendo a
+  categoria (Palavras soltas/Collocations/Chunks/Phrasal verbs/Idioms;
+  Hiragana/Katakana/Kanji/Expressões no japonês). Tudo salvo na base do
+  aparelho.
+- Layout da v4 e caneta pincel mantidos; APK regerado com esta versão.
+
 ## v5.0.2 — 2026-12-26
 
 Auditoria completa contra tudo que o Berg pediu (sem release ainda):

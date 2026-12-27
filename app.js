@@ -4,6 +4,14 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
+const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
+function getCoverStyle() {
+  try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
+  catch { return 'caderno'; }
+}
+function setCoverStyle(style) {
+  try { localStorage.setItem(COVER_STYLE_KEY, style === 'paisagem' ? 'paisagem' : 'caderno'); } catch { /* ok */ }
+}
 let textIndex = 0;
 let player = null;        // estado do player de áudio
 
@@ -67,9 +75,39 @@ function mergePublished(local, published) {
     for (const pt of P.texts || []) {
       const lt = (L.texts || []).find(t => t.title === pt.title);
       if (!lt) (L.texts = L.texts || []).push(JSON.parse(JSON.stringify(pt)));
+      else for (const [k, v] of Object.entries(pt))
+        if (lt[k] === undefined) lt[k] = JSON.parse(JSON.stringify(v)); // studied/userMarks locais ficam
     }
   }
   return local;
+}
+/* Vocabulário do texto com áudio tem que existir nas categorias:
+   palavra nova de um texto que ainda não está em nenhuma categoria entra
+   (palavras soltas no EN; hiragana/katakana/kanji/expressões no JP). */
+function findVocab(L, term) {
+  const q = String(term).toLowerCase();
+  for (const c of L.categories) for (const i of c.items || [])
+    if (i.term.toLowerCase() === q) return { cat: c, item: i };
+  return null;
+}
+function ensureTextVocab() {
+  for (const lk of ['en', 'ja']) {
+    const L = DATA?.languages?.[lk]; if (!L) continue;
+    for (const t of L.texts || []) for (const w of t.newWords || []) {
+      if (!w || findVocab(L, w)) continue;
+      let catId = 'palavras-soltas';
+      if (lk === 'ja') catId = /[\u30a0-\u30ff]/.test(w) ? 'katakana'
+        : /[\u4e00-\u9fff]/.test(w) ? (w.length > 1 ? 'expressoes' : 'kanji') : (w.length > 4 ? 'expressoes' : 'hiragana');
+      const cat = L.categories.find(c => c.id === catId);
+      if (cat) (cat.items = cat.items || []).push(
+        { term: w, meaning: '(significado a preencher)', sentence: '', anki: false, learned: false, fromText: t.title });
+    }
+  }
+}
+/* já aprendeu? (marcado no item da categoria) — palavra aprendida NÃO grifa no texto */
+function isLearned(term) {
+  const hit = findVocab(DATA.languages[lang], term);
+  return !!hit?.item.learned;
 }
 function exportData() {
   const blob = new Blob([JSON.stringify(DATA, null, 2) + '\n'], { type: 'application/json' });
@@ -83,7 +121,7 @@ function importData(file, onDone) {
   file.text().then(txt => {
     const d = JSON.parse(txt);
     if (!validData(d)) throw new Error('formato');
-    DATA = d; saveLocal(); textIndex = 0;
+    DATA = d; ensureTextVocab(); saveLocal(); textIndex = 0;
     onDone(null);
   }).catch(() => onDone('Esse arquivo não é um data.json válido do My Lexico.'));
 }
@@ -94,18 +132,54 @@ function restoreData() {
   textIndex = 0;
   return true;
 }
-/* barra de ferramentas de dados (exportar / importar / restaurar) */
+/* menu de opções do app (exportar / importar / restaurar) — botão discreto
+   de engrenagem no canto da página; as opções não ficam mais no rodapé */
 function dataTools() {
-  return `<div class="data-tools" role="group" aria-label="Dados do caderno">
-    <button id="dt-export">${ICON.download} Exportar data.json</button>
-    <button id="dt-import">${ICON.upload} Importar data.json</button>
-    <button id="dt-restore">${ICON.restore} Restaurar original</button>
-    <input type="file" id="dt-file" accept="application/json,.json" hidden>
-    <span class="dt-msg" id="dt-msg" role="status"></span>
+  return `<div class="options-menu">
+    <button class="options-btn" id="options-btn" aria-label="Opções do app"
+      aria-haspopup="true" aria-expanded="false" title="Opções">${ICON.gear}</button>
+    <div class="options-panel" id="options-panel" role="menu" aria-label="Opções do app" hidden>
+      <p class="options-title">Opções</p>
+      <p class="options-label">Papel de parede da capa</p>
+      <div class="cover-style-row" role="group" aria-label="Papel de parede da capa">
+        <button id="cover-style-caderno" aria-pressed="${getCoverStyle() === 'caderno'}"
+          class="${getCoverStyle() === 'caderno' ? 'sel' : ''}">📓 Caderno</button>
+        <button id="cover-style-paisagem" aria-pressed="${getCoverStyle() === 'paisagem'}"
+          class="${getCoverStyle() === 'paisagem' ? 'sel' : ''}">🏞 Paisagem</button>
+      </div>
+      <button role="menuitem" id="dt-export">${ICON.download} Exportar data.json</button>
+      <button role="menuitem" id="dt-import">${ICON.upload} Importar data.json</button>
+      <button role="menuitem" id="dt-restore">${ICON.restore} Restaurar original</button>
+      <input type="file" id="dt-file" accept="application/json,.json" hidden>
+      <span class="dt-msg" id="dt-msg" role="status"></span>
+    </div>
   </div>`;
 }
 function bindDataTools(rerender) {
+  const btn = document.getElementById('options-btn');
+  const panel = document.getElementById('options-panel');
+  const close = () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn?.addEventListener('click', e => {
+    e.stopPropagation();
+    panel.hidden = !panel.hidden;
+    btn.setAttribute('aria-expanded', String(!panel.hidden));
+  });
+  panel?.addEventListener('click', e => e.stopPropagation());
+  document.onclick = close;
+  panel?.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
   const msg = document.getElementById('dt-msg');
+  const styleBtns = { caderno: document.getElementById('cover-style-caderno'),
+                      paisagem: document.getElementById('cover-style-paisagem') };
+  for (const [style, b] of Object.entries(styleBtns)) b?.addEventListener('click', () => {
+    setCoverStyle(style);
+    for (const [s, bb] of Object.entries(styleBtns)) {
+      bb?.classList.toggle('sel', s === style);
+      bb?.setAttribute('aria-pressed', String(s === style));
+    }
+    if (msg) msg.textContent = style === 'paisagem'
+      ? 'Capa em paisagem: 31 paisagens, uma por dia. Vale ao voltar pra capa.'
+      : 'Capa de caderno: 31 capas, uma por dia. Vale ao voltar pra capa.';
+  });
   document.getElementById('dt-export')?.addEventListener('click', exportData);
   const file = document.getElementById('dt-file');
   document.getElementById('dt-import')?.addEventListener('click', () => file.click());
@@ -139,7 +213,15 @@ const ICON = {
   download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 20h15"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 20h15"/></svg>',
   restore: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9a8 8 0 1 1-.6 5"/><path d="M4 4v5h5"/></svg>',
-  save: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></svg>'
+  gear: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+  save: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></svg>',
+  pencil: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path class="acc" d="M5.2 18.6 6.4 14 15.8 4.7a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9.9 17.6z"/><path d="M14.6 6l3.4 3.4M4 20.4c3.8.6 8.4.4 12.6-.8" class="acc-line"/></svg>',
+  cards: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="6" width="13" height="14" rx="1.6" transform="rotate(-5 10 13)"/><path d="M7 3.6h11.5a1.6 1.6 0 0 1 1.6 1.6v11"/><path class="acc-line" d="m6.8 13.4 2.6 2.6 4.8-5.6"/></svg>',
+  marker: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path class="acc" d="M13.8 3.8l6.4 6.4-8.6 8.6H5.2v-6.4z"/><path d="M11.6 6l6.4 6.4M3.6 20.6c4.6.7 9.8.5 14.6-.7" class="acc-line"/></svg>',
+  bookPlus: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2C10 4.6 6.8 4.2 3.8 4.8v13.4c3-.6 6.2-.2 8.2 1.4 2-1.6 5.2-2 8.2-1.4V4.8c-3-.6-6.2-.2-8.2 1.4z"/><path d="M12 6.2v13.4"/><path class="acc-line" d="M17.8 1.8v4.4M15.6 4h4.4"/></svg>',
+  eye: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12S6 5.4 12 5.4 21.2 12 21.2 12 18 18.6 12 18.6 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3.4"/><circle class="acc" cx="12" cy="12" r="1.3"/></svg>',
+  prevTrack: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5.5v13L9.5 12z"/></svg>',
+  nextTrack: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5v13L14.5 12z"/><rect x="17" y="5" width="3" height="14" rx="1"/></svg>'
 };
 const TAB_COLORS = ['#1f5fa8', '#e06c1f', '#1e7d4f', '#c0392b', '#0f766e', '#5b3a8e'];
 
@@ -156,13 +238,16 @@ function bindTabs() {
   app.querySelectorAll('[data-tab]').forEach(b =>
     b.addEventListener('click', () => {
       const cat = DATA.languages[lang].categories.find(c => c.id === b.dataset.tab);
-      cat.type === 'texts' ? showText() : showCategory(cat);
+      cat.type === 'texts' ? showTextList() : showCategory(cat);
     }));
 }
 function setPlayBtn(icon, label) {
   const btn = document.getElementById('play');
-  if (btn) btn.innerHTML = `${ICON[icon]} ${label}`;
+  if (btn) { btn.innerHTML = ICON[icon]; btn.title = label; btn.setAttribute('aria-label', label); }
 }
+const fmtTime = ms => { const s = Math.max(0, Math.round(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const estMsOf = text => sentencesOf(text).reduce((a, x) => a + Math.max(1200, x.length * 75), 0);
 
 function stopAudio() {
   if (player?.timer) clearInterval(player.timer);
@@ -258,6 +343,71 @@ const COVERS = [
   { name:'circuitos tech', base:'#0a1a1c', ink:'#d8fff4', accent:'#19d3b4', font:'mono', motif:'bolt', pat:PAT.circuit('#19d3b4','#ffd23e') },
 ];
 const coverForDay = day => COVERS[(Math.min(Math.max(day, 1), 31)) - 1];
+
+/* ---------- paisagens do dia: 31 cenários em gradiente + SVG (sem imagens) ----------
+   Mesmo layout da capa (etiqueta, botão, figurinhas, setinhas); só troca o
+   papel de parede. Escolha no menu de opções, salva no aparelho. */
+const LANDSCAPES = [
+  { name:'amanhecer na praia', sky:['#2a6cb8','#f7c873'], ground:'#e8d29a', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'sea' },
+  { name:'montanhas azuis', sky:['#7db8dd','#e8f4fb'], ground:'#2c5f7c', accent:'#ff7a1a', ink:'#123a5e', font:'black', scene:'mountains' },
+  { name:'floresta de pinheiros', sky:['#bfe3d8','#eef7ee'], ground:'#14532d', accent:'#ffd23e', ink:'#123524', font:'serif', scene:'forest' },
+  { name:'deserto dourado', sky:['#f2b705','#f7e3b0'], ground:'#c98a3d', accent:'#7a1e14', ink:'#3a2410', font:'serif', scene:'desert' },
+  { name:'lago espelhado', sky:['#5a8fc9','#d8ecf7'], ground:'#2a6cb8', accent:'#ffd23e', ink:'#ffffff', font:'round', scene:'lake' },
+  { name:'pôr do sol no campo', sky:['#7a2e6e','#ff8a3d'], ground:'#3a5c2e', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'field' },
+  { name:'noite estrelada', sky:['#0a1026','#1c2c5e'], ground:'#101a3a', accent:'#ffd23e', ink:'#eaf0ff', font:'round', scene:'night' },
+  { name:'neve no vale', sky:['#a8d4ef','#ffffff'], ground:'#eef6fb', accent:'#2ea8ff', ink:'#14406e', font:'round', scene:'snow' },
+  { name:'cachoeira', sky:['#8fd0c9','#e6f7f2'], ground:'#1e6e5c', accent:'#ffd23e', ink:'#0d3a30', font:'hand', scene:'waterfall' },
+  { name:'cânion vermelho', sky:['#f7c873','#fdeeda'], ground:'#a83c1e', accent:'#ffd23e', ink:'#4a1e0d', font:'impact', scene:'canyon' },
+  { name:'mar turquesa', sky:['#37b6c9','#d8f7f2'], ground:'#0a7d8c', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'sea' },
+  { name:'colinas verdes', sky:['#a8d8f0','#f2fae8'], ground:'#5a9e3f', accent:'#ff7a1a', ink:'#1e4620', font:'round', scene:'field' },
+  { name:'aurora boreal', sky:['#081226','#123a4a'], ground:'#d8ecf5', accent:'#37d67a', ink:'#eafcff', font:'round', scene:'aurora' },
+  { name:'rio na mata', sky:['#bfe8c9','#f4fbef'], ground:'#1e7d4f', accent:'#ffd23e', ink:'#0d3a24', font:'serif', scene:'forest' },
+  { name:'dunas ao entardecer', sky:['#c94a3a','#f7b267'], ground:'#d99c4c', accent:'#fff3e0', ink:'#ffffff', font:'serif', scene:'desert' },
+  { name:'pico nevado', sky:['#5a8fc9','#e8f4fb'], ground:'#7fa8c9', accent:'#ff7a1a', ink:'#ffffff', font:'black', scene:'snow' },
+  { name:'praia de coqueiros', sky:['#37b6e0','#e0f7fa'], ground:'#f2e2ac', accent:'#1e9e6e', ink:'#0d4a5e', font:'hand', scene:'beach' },
+  { name:'savana', sky:['#f7b267','#fdeeda'], ground:'#c9a23d', accent:'#7a4b00', ink:'#4a2e0d', font:'serif', scene:'field' },
+  { name:'penhasco no mar', sky:['#7db8dd','#e8f4fb'], ground:'#5a6274', accent:'#ffd23e', ink:'#ffffff', font:'black', scene:'sea' },
+  { name:'vale florido', sky:['#a8d8f0','#fff7e0'], ground:'#7db85a', accent:'#d1495b', ink:'#2e4a1e', font:'hand', scene:'field' },
+  { name:'lua cheia no lago', sky:['#101a3a','#2c3e6e'], ground:'#16294a', accent:'#f5e9c9', ink:'#eaf0ff', font:'serif', scene:'night' },
+  { name:'montanha roxa', sky:['#5b3a8e','#d8c9f2'], ground:'#3a2456', accent:'#ffd23e', ink:'#ffffff', font:'serif', scene:'mountains' },
+  { name:'floresta de bambu', sky:['#d8f2d8','#f4fbef'], ground:'#2e7d4f', accent:'#ffd23e', ink:'#123a24', font:'serif', scene:'forest' },
+  { name:'ilha tropical', sky:['#2ea8dd','#d8f7f2'], ground:'#0a8c7d', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'beach' },
+  { name:'campo de girassóis', sky:['#7db8dd','#f7e8b0'], ground:'#e0a504', accent:'#7a4b00', ink:'#4a3200', font:'hand', scene:'field' },
+  { name:'geleira', sky:['#a8d4ef','#ffffff'], ground:'#cfe8f5', accent:'#2ea8ff', ink:'#14406e', font:'round', scene:'snow' },
+  { name:'farol na costa', sky:['#2c4a7c','#f7c873'], ground:'#1c344a', accent:'#ffd23e', ink:'#ffffff', font:'serif', scene:'sea' },
+  { name:'serra verde', sky:['#8fd0a8','#eef7ee'], ground:'#1e6e46', accent:'#ffd23e', ink:'#ffffff', font:'black', scene:'mountains' },
+  { name:'céu de outono', sky:['#c96a2e','#f7d8a8'], ground:'#7a3a1e', accent:'#ffd23e', ink:'#ffffff', font:'serif', scene:'forest' },
+  { name:'oásis', sky:['#37b6c9','#f7e3b0'], ground:'#d9b45c', accent:'#1e9e6e', ink:'#4a3200', font:'hand', scene:'lake' },
+  { name:'arco-íris no vale', sky:['#7db8dd','#e8f4fb'], ground:'#5a9e3f', accent:'#d1495b', ink:'#123a5e', font:'hand', scene:'rainbow' },
+];
+const landscapeForDay = day => LANDSCAPES[(Math.min(Math.max(day, 1), 31)) - 1];
+/* cenário SVG de fundo (sol/lua, montanhas, mar, mata...) nas cores do dia */
+function sceneSVG(cv) {
+  const g = cv.ground, a = cv.accent;
+  const sun = `<circle cx="78" cy="24" r="11" fill="${a}" opacity=".9"/>`;
+  const moon = `<circle cx="78" cy="22" r="10" fill="${a}"/><circle cx="83" cy="19" r="8.5" fill="${cv.sky[0]}"/>`;
+  const hills = `<path d="M0 78 Q 25 60 50 74 T 100 70 V100 H0 Z" fill="${g}"/>`;
+  const mounts = `<path d="M0 100 L26 52 L42 76 L58 44 L82 78 L100 58 V100 Z" fill="${g}"/><path d="M52 56 L58 44 L65 56 L60 52 L56 57 Z" fill="#ffffff" opacity=".9"/>`;
+  const sea = `<path d="M0 72 Q 16 66 33 72 T 66 72 T 100 72 V100 H0 Z" fill="${g}"/><path d="M0 84 Q 16 78 33 84 T 66 84 T 100 84" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".7"/>`;
+  const pines = [8,24,42,62,82].map((x,i)=>`<path d="M${x} ${66+(i%2)*8} l7 -20 l7 20 Z" fill="${g}"/><rect x="${x+5.6}" y="${66+(i%2)*8}" width="2.8" height="7" fill="#4a3200"/>`).join('');
+  const dunes = `<path d="M0 80 Q 30 62 58 76 T 100 72 V100 H0 Z" fill="${g}"/><path d="M0 92 Q 34 78 66 88 T 100 86 V100 H0 Z" fill="${g}" opacity=".65"/>`;
+  const scenes = {
+    sea: sun + sea,
+    beach: sun + sea + `<path d="M12 100 Q 14 74 24 62 M24 62 Q 14 54 6 58 M24 62 Q 26 50 36 50 M24 62 Q 34 56 40 62" stroke="${g}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    mountains: sun + mounts,
+    snow: sun + mounts + hills.replace(g, '#ffffff'),
+    forest: sun + hills + pines,
+    desert: sun + dunes + `<path d="M82 92 V68 M82 78 H74 V70 M82 84 h8 v-8" stroke="#2e7d4f" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
+    lake: sun + mounts.replace(g, g + '99') + sea,
+    field: sun + hills + `<circle cx="18" cy="86" r="2.4" fill="${a}"/><circle cx="38" cy="92" r="2.4" fill="#ffffff"/><circle cx="64" cy="88" r="2.4" fill="${a}"/><circle cx="86" cy="93" r="2.4" fill="#ffffff"/>`,
+    night: moon + `<circle cx="16" cy="18" r="1.4" fill="#fff"/><circle cx="34" cy="30" r="1.1" fill="#fff"/><circle cx="52" cy="14" r="1.5" fill="#fff"/><circle cx="64" cy="38" r="1.1" fill="#fff"/><circle cx="90" cy="44" r="1.3" fill="#fff"/>` + hills,
+    aurora: `<path d="M0 34 Q 30 12 58 28 T 100 20 V40 Q 66 30 34 42 T 0 48 Z" fill="${a}" opacity=".45"/><path d="M0 44 Q 34 24 64 38 T 100 32 V48 Q 62 40 30 50 T 0 56 Z" fill="#2ea8ff" opacity=".35"/>` + hills,
+    waterfall: sun + `<path d="M0 100 V44 L34 44 L40 100 Z M100 100 V44 L66 44 L60 100 Z" fill="${g}"/><path d="M42 44 H58 L56 100 H44 Z" fill="#bfe8f7" opacity=".92"/>`,
+    canyon: sun + `<path d="M0 100 V52 H30 L38 72 H62 L70 52 H100 V100 Z" fill="${g}"/><path d="M0 66 H34 M66 66 H100" stroke="#7a2e14" stroke-width="2.4"/>`,
+    rainbow: `<path d="M14 84 A40 40 0 0 1 86 84" fill="none" stroke="#e02b20" stroke-width="4"/><path d="M20 84 A34 34 0 0 1 80 84" fill="none" stroke="#f2b705" stroke-width="4"/><path d="M26 84 A28 28 0 0 1 74 84" fill="none" stroke="#37d67a" stroke-width="4"/><path d="M32 84 A22 22 0 0 1 68 84" fill="none" stroke="#2ea8ff" stroke-width="4"/>` + hills,
+  };
+  return `<svg class="cover-scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${scenes[cv.scene] || (sun + hills)}</svg>`;
+}
 let coverDay = new Date().getDate();   // capa de hoje; setinhas só folheiam (recarregar volta pra hoje)
 
 /* ---------- primeira tela: capa do caderno ---------- */
@@ -265,15 +415,19 @@ function showHome(choosing = false) {
   stopAudio(); lang = null;
   if (!choosing) {
     const today = new Date().getDate();
-    const cv = coverForDay(coverDay);
+    const paisagem = getCoverStyle() === 'paisagem';
+    const cv = paisagem ? landscapeForDay(coverDay) : coverForDay(coverDay);
     const isToday = coverDay === today;
+    const bg = paisagem
+      ? `linear-gradient(180deg, ${cv.sky[0]}, ${cv.sky[1]} 72%)`
+      : `${cv.pat}, ${cv.base}`;
     app.innerHTML = `
     <div class="book">${spiral()}
-      <section class="cover themed" id="cover"
-        style="background:${cv.pat}, ${cv.base};--cover-ink:${cv.ink};--cover-accent:${cv.accent}">
-        <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span><span class="sticker s3">✎</span><span class="sticker s4">あ</span></div><svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>
+      <section class="cover themed${paisagem ? ' landscape' : ''}" id="cover"
+        style="background:${bg};--cover-ink:${cv.ink};--cover-accent:${cv.accent}">
+        <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span><span class="sticker s3">✎</span><span class="sticker s4">あ</span></div>${paisagem ? sceneSVG(cv) : `<svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>`}
         <div class="cover-inner">
-          <div class="cover-kicker">Caderno de estudos</div>
+          <div class="cover-kicker">${paisagem ? 'Paisagem do dia' : 'Caderno de estudos'}</div>
           <div class="cover-label"><h1 style="font-family:${FONT[cv.font]}">My Lexico</h1>
           <div class="sub">meu dicionário pessoal</div></div>
           <div class="by">By Berg</div>
@@ -283,7 +437,7 @@ function showHome(choosing = false) {
           <div class="cover-stripes" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="cover-nav">
             <button id="cover-prev" aria-label="Capa anterior">‹</button>
-            <span class="cover-badge">${isToday ? `capa do dia ${today}` : `capa ${coverDay}/31 · hoje é dia ${today}`} · ${esc(cv.name)}</span>
+            <span class="cover-badge">${isToday ? `${paisagem ? 'paisagem' : 'capa'} do dia ${today}` : `${paisagem ? 'paisagem' : 'capa'} ${coverDay}/31 · hoje é dia ${today}`} · ${esc(cv.name)}</span>
             <button id="cover-next" aria-label="Próxima capa">›</button>
           </div>
         </div>
@@ -374,7 +528,7 @@ function showMenu() {
   bindDataTools(showMenu);
   app.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>{
     const cat=cats.find(c=>c.id===b.dataset.cat);
-    cat.type==='texts'?showText():showCategory(cat);
+    cat.type==='texts'?showTextList():showCategory(cat);
   }));
 }
 
@@ -445,8 +599,9 @@ function showCategory(cat, letter = null, selected = null) {
           ${current.sentenceMeaning && !current.sentenceTranslation ? `<p class="sentence-meaning">${esc(current.sentenceMeaning)}</p>` : ''}
           ${current.collocations?.length ? `<div class="dict-sec"><h3>Collocations</h3><p class="collocs">${current.collocations.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
           ${current.chunks?.length ? `<div class="dict-sec"><h3>Chunks</h3><p class="collocs">${current.chunks.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
-          <p class="anki">Está no Anki: ${current.anki ? 'Sim' : 'Não'}</p>
+          <p class="anki">Está no Anki: ${current.anki ? 'Sim' : 'Não'}${current.learned ? ' · <span class="learned-tag">já aprendi ✓</span>' : ''}</p>
           <div class="item-tools">
+            <button id="learned-item">${current.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button>
             <button id="edit-item">${ICON.pen} Editar</button>
             <button id="del-item" class="danger">${ICON.trash} Apagar</button>
           </div>`
@@ -460,6 +615,9 @@ function showCategory(cat, letter = null, selected = null) {
   bindTabs();
   document.getElementById('add-item').addEventListener('click', () => showItemForm(cat, null));
   if (current) {
+    document.getElementById('learned-item').addEventListener('click', () => {
+      current.learned = !current.learned; saveLocal(); showCategory(cat, letter, current.term);
+    });
     document.getElementById('edit-item').addEventListener('click', () => showItemForm(cat, current));
     document.getElementById('del-item').addEventListener('click', () => {
       if (!confirm(`Apagar “${current.term}” de ${cat.title}?`)) return;
@@ -489,13 +647,14 @@ function showFlowCategory(cat, letter=null, word=null){
     <div class="flow">
       <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.map(l=>`<button data-fl="${l}" ${present.has(l)?'':'disabled'} class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
       ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*90}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
-      ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
+      ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
     </div></section></div>`;
   document.getElementById('back').addEventListener('click',showMenu); bindTabs();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
   app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
   document.getElementById('flow-search')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();app.querySelectorAll('[data-fw]').forEach(b=>b.style.display=b.dataset.fw.toLowerCase().includes(q)?'':'none');});
   app.querySelectorAll('[data-fw]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,letter,b.dataset.fw)));
+  app.querySelectorAll('[data-learned]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.learned); it.learned=!it.learned; saveLocal(); showFlowCategory(cat,letter,word);}));
   app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
   app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); if(confirm(`Apagar “${it.term}”?`)){cat.items=cat.items.filter(i=>i!==it);saveLocal();showFlowCategory(cat,letter,word);}}));
 }
@@ -510,11 +669,11 @@ function highlight(text, words) {
   return out;
 }
 
-function showText() {
+/* lista dos textos já estudados: grifar/marcar se foi estudado ou não */
+function showTextList() {
   stopAudio();
   const L = DATA.languages[lang];
   const texts = L.texts || [];
-  const t = texts[textIndex];
   app.innerHTML = `
     <div class="book">${spiral()}${tabsNav('texto-com-audio')}
     <section class="page flip">
@@ -523,31 +682,18 @@ function showText() {
       <h1>Texto com áudio</h1>
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
-    ${t ? `
-    <div class="text-grid">
-      <p class="study-text">${highlight(t.text, [...(t.newWords||[]), ...(t.userMarks||[])])}</p>
-      <aside class="new-words">
-        <h3>Palavras que eu não sabia</h3>
-        <ul>${(t.newWords || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
-      </aside>
-    </div>
-    <div class="text-tools"><button id="mark-btn">✎ grifar seleção</button><button id="mark-toggle">mostrar/ocultar grifos</button></div>
-        <div class="item-tools small discreet">
-      <button id="edit-text">${ICON.pen} Editar texto</button>
-      <button id="del-text" class="danger">${ICON.trash} Apagar texto</button>
-      <span class="anki">Está no Anki: ${t.anki ? 'Sim' : 'Não'}</span>
-    </div>
-    <div class="player slim">
-      <div class="player-title">${ICON.phones} ${esc(t.title)}</div>
-      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
-      <div class="player-btns">
-        <button id="prev" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prev} ant.</button>
-        <button id="play" class="play-btn">${ICON.play} Ouvir</button>
-        <button id="fwd">avançar ${ICON.fwd}</button>
-        <button id="next" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>próx. ${ICON.next}</button>
-      </div>
-    </div>
-`
+    <p class="text-list-hint">Textos já estudados — toca no título pra abrir.
+      Grifa com o marcador quando já tiver estudado.</p>
+    ${texts.length ? `<ul class="text-list">${texts.map((t, i) => `
+      <li class="text-row ${t.studied ? 'studied' : ''}">
+        <button class="text-open" data-open="${i}">
+          <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${esc(t.title)}</span>
+          <span class="text-meta">${(t.newWords || []).filter(w => !isLearned(w)).length} palavra(s) nova(s)${t.anki ? ' · no Anki' : ''}</span>
+        </button>
+        <button class="studied-toggle" data-studied="${i}" aria-pressed="${!!t.studied}"
+          title="${t.studied ? 'Estudado — tocar pra desmarcar' : 'Marcar como estudado'}">
+          ${t.studied ? '🖍 estudado ✓' : '🖍 grifar: estudado?'}</button>
+      </li>`).join('')}</ul>`
     : `<p class="empty">Ainda não tem texto aqui. Toca em <strong>Novo texto</strong> para
        escrever um texto de estudo direto no caderno.</p>`}
     </section>
@@ -555,24 +701,180 @@ function showText() {
   document.getElementById('back').addEventListener('click', showMenu);
   bindTabs();
   document.getElementById('add-text').addEventListener('click', () => showTextForm(null));
-  if (!t) return;
+  app.querySelectorAll('[data-open]').forEach(b =>
+    b.addEventListener('click', () => { textIndex = +b.dataset.open; showText(); }));
+  app.querySelectorAll('[data-studied]').forEach(b =>
+    b.addEventListener('click', () => {
+      const t = texts[+b.dataset.studied];
+      t.studied = !t.studied; saveLocal(); showTextList();
+    }));
+}
+
+function showText() {
+  stopAudio();
+  const L = DATA.languages[lang];
+  const texts = L.texts || [];
+  const t = texts[textIndex];
+  if (!t) return showTextList();
+  const unknown = (t.newWords || []).filter(w => !isLearned(w));
+  const learnedWords = (t.newWords || []).filter(w => isLearned(w));
+  app.innerHTML = `
+    <div class="book">${spiral()}${tabsNav('texto-com-audio')}
+    <section class="page flip">
+    <header class="cat-head">
+      <button class="back" id="back">${ICON.back} textos</button>
+      <h1>Texto com áudio</h1>
+      <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
+    </header>
+    <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${esc(t.title)}</span></h2>
+    <div class="text-grid">
+      <p class="study-text">${highlight(t.text, [...unknown, ...(t.userMarks || [])])}</p>
+      <aside class="new-words">
+        <h3>Palavras que eu não sabia</h3>
+        ${unknown.length ? `<ul>${unknown.map(w =>
+          `<li>${esc(w)} <button class="learn-btn" data-learn="${esc(w)}" title="Já aprendi — sai do grifo">✓ já aprendi</button></li>`).join('')}</ul>`
+          : '<p class="empty">Nenhuma — já aprendeu todas. 🎉</p>'}
+        ${learnedWords.length ? `<p class="learned-words">já aprendidas (sem grifo): ${learnedWords.map(esc).join(', ')}</p>` : ''}
+      </aside>
+    </div>
+    <footer class="text-footer">
+      <div class="icon-row" role="toolbar" aria-label="Opções do texto">
+        <button class="icon-btn" id="edit-text" title="Editar texto">${ICON.pencil}<span>Editar</span></button>
+        <button class="icon-btn danger" id="del-text" title="Excluir texto">${ICON.trash}<span>Excluir</span></button>
+        <button class="icon-btn ${t.anki ? 'on' : ''}" id="anki-toggle" aria-pressed="${!!t.anki}"
+          title="Está no Anki: ${t.anki ? 'Sim' : 'Não'} (toca pra alternar)">${ICON.cards}<span>Anki${t.anki ? ' ✓' : ''}</span></button>
+        <button class="icon-btn" id="mark-menu-btn" aria-expanded="false"
+          title="Destacar seleção do texto">${ICON.marker}<span>Destacar</span></button>
+        <button class="icon-btn" id="dict-menu-btn" aria-expanded="false"
+          title="Adicionar selecionado ao dicionário">${ICON.bookPlus}<span>Dicionário</span></button>
+        <button class="icon-btn" id="mark-toggle" aria-pressed="false"
+          title="Mostrar/ocultar etiquetas e grifos">${ICON.eye}<span>Tags</span></button>
+      </div>
+      <div class="foot-pop" id="mark-pop" hidden>
+        <span class="sel-label">seleciona no texto:</span>
+        <button id="sel-unknown">✎ não sei</button>
+        <button id="sel-known">✓ já sabia</button>
+        <button id="mark-btn">grifar seleção</button>
+        <button id="studied-btn" aria-pressed="${!!t.studied}">${t.studied ? '🖍 estudado ✓' : '🖍 grifar: já estudei'}</button>
+      </div>
+      <div class="foot-pop" id="dict-pop" hidden>
+        <label class="sel-label" for="dict-cat">adicionar selecionado em</label>
+        <select id="dict-cat">${L.categories.filter(c => c.type !== 'texts').map(c =>
+          `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select>
+        <button id="sel-add-dict">${ICON.plus} adicionar</button>
+        <span class="dt-msg" id="sel-msg" role="status"></span>
+      </div>
+    </footer>
+    <div class="player slim">
+      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+      <div class="player-row">
+        <button id="prev" title="Texto anterior" aria-label="Texto anterior" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prevTrack}</button>
+        <button id="play" class="play-btn" title="Ouvir" aria-label="Ouvir">${ICON.play}</button>
+        <button id="restart" title="Ouvir do começo" aria-label="Ouvir do começo">${ICON.phones}</button>
+        <button id="fwd" title="Avançar frase" aria-label="Avançar frase">${ICON.fwd}</button>
+        <button id="next" title="Próximo texto" aria-label="Próximo texto" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>${ICON.nextTrack}</button>
+        <span class="player-sep" aria-hidden="true"></span>
+        <span class="player-title">${esc(t.title)}</span>
+        <span class="player-time" id="ptime">00:00 / ${fmtTime(estMsOf(t.text))}</span>
+      </div>
+    </div>
+    </section>
+    </div>`;
+  document.getElementById('back').addEventListener('click', showTextList);
+  bindTabs();
+  document.getElementById('add-text').addEventListener('click', () => showTextForm(null));
+  document.getElementById('studied-btn').addEventListener('click', () => {
+    t.studied = !t.studied; saveLocal(); showText();
+  });
+  app.querySelectorAll('[data-learn]').forEach(b =>
+    b.addEventListener('click', () => {
+      const hit = findVocab(L, b.dataset.learn);
+      if (hit) { hit.item.learned = true; saveLocal(); }
+      showText();
+    }));
   document.getElementById('edit-text').addEventListener('click', () => showTextForm(t));
   document.getElementById('del-text').addEventListener('click', () => {
     if (!confirm(`Apagar o texto “${t.title}”?`)) return;
     L.texts = L.texts.filter(x => x !== t);
     textIndex = Math.max(0, Math.min(textIndex, L.texts.length - 1));
-    saveLocal(); showText();
+    saveLocal(); showTextList();
   });
   document.getElementById('prev').addEventListener('click', () => { textIndex--; showText(); });
   document.getElementById('next').addEventListener('click', () => { textIndex++; showText(); });
   document.getElementById('play').addEventListener('click', () => togglePlay(t));
   document.getElementById('fwd').addEventListener('click', () => advance(t));
-  document.getElementById('mark-btn')?.addEventListener('click',()=>{
-    const sel=window.getSelection(); if(!sel||sel.isCollapsed){alert('Seleciona um trecho do texto primeiro, depois toca em grifar.');return;}
-    const phrase=sel.toString().trim(); if(!phrase) return;
-    t.userMarks=[...new Set([...(t.userMarks||[]),phrase])]; saveLocal(); showText();
+  document.getElementById('restart').addEventListener('click', () => speakFrom(t, 0));
+  const pop = (btnId, popId) => document.getElementById(btnId).addEventListener('click', e => {
+    const el = document.getElementById(popId);
+    const open = el.hidden;
+    document.querySelectorAll('.foot-pop').forEach(x => x.hidden = true);
+    document.querySelectorAll('.icon-btn[aria-expanded]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    el.hidden = !open;
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+    e.currentTarget.classList.toggle('on', open);
   });
-  document.getElementById('mark-toggle')?.addEventListener('click',()=>document.querySelector('.study-text')?.classList.toggle('hide-marks'));
+  pop('mark-menu-btn', 'mark-pop');
+  pop('dict-menu-btn', 'dict-pop');
+  document.getElementById('anki-toggle').addEventListener('click', () => {
+    t.anki = !t.anki; saveLocal(); showText();
+  });
+  /* seleção guardada: tocar num botão pode desfazer a seleção no celular */
+  let lastSelection = '';
+  const studyEl = document.querySelector('.study-text');
+  document.addEventListener('selectionchange', () => {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && studyEl?.contains(sel.anchorNode))
+      lastSelection = sel.toString().trim();
+  });
+  const phrase = () => (window.getSelection()?.toString().trim() || lastSelection || '');
+  const needPhrase = () => {
+    const ph = phrase();
+    if (!ph) alert('Seleciona uma palavra ou trecho do texto primeiro.');
+    return ph;
+  };
+  const chosenCat = () => L.categories.find(c => c.id === document.getElementById('dict-cat').value);
+  const addToDict = (ph, learned) => {
+    let hit = findVocab(L, ph);
+    if (!hit) {
+      const cat = chosenCat();
+      const item = { term: ph, meaning: '(significado a preencher)', sentence: '',
+        anki: false, learned, fromText: t.title };
+      (cat.items = cat.items || []).push(item);
+      hit = { cat, item };
+    } else hit.item.learned = learned;
+    return hit;
+  };
+  document.getElementById('sel-unknown').addEventListener('click', () => {
+    const ph = needPhrase(); if (!ph) return;
+    t.newWords = [...new Set([...(t.newWords || []), ph])];
+    addToDict(ph, false); saveLocal(); showText();
+  });
+  document.getElementById('sel-known').addEventListener('click', () => {
+    const ph = needPhrase(); if (!ph) return;
+    addToDict(ph, true);
+    t.userMarks = (t.userMarks || []).filter(m => m.toLowerCase() !== ph.toLowerCase());
+    saveLocal(); showText();
+  });
+  document.getElementById('sel-add-dict').addEventListener('click', () => {
+    const ph = needPhrase(); if (!ph) return;
+    const hit = addToDict(ph, isLearned(ph));
+    if (!hit.item.learned)
+      t.newWords = [...new Set([...(t.newWords || []), ph])];
+    saveLocal();
+    document.getElementById('sel-msg').textContent = `“${ph}” em ${hit.cat.title} ✓`;
+  });
+  document.getElementById('mark-btn').addEventListener('click', () => {
+    const ph = needPhrase(); if (!ph) return;
+    t.userMarks = [...new Set([...(t.userMarks || []), ph])]; saveLocal(); showText();
+  });
+  document.getElementById('mark-toggle').addEventListener('click', e => {
+    const page = document.querySelector('.page');
+    const hidden = page.classList.toggle('hide-tags');
+    document.querySelector('.study-text')?.classList.toggle('hide-marks', hidden);
+    e.currentTarget.classList.toggle('on', hidden);
+    e.currentTarget.title = hidden ? 'Mostrar etiquetas e grifos' : 'Ocultar etiquetas e grifos';
+    e.currentTarget.setAttribute('aria-pressed', String(hidden));
+  });
 }
 
 function sentencesOf(text) {
@@ -583,16 +885,20 @@ function speakFrom(t, sentenceIdx) {
   const sentences = sentencesOf(t.text);
   const bar = document.getElementById('bar');
   const btn = document.getElementById('play');
-  if (!('speechSynthesis' in window)) { btn.textContent = 'áudio não suportado'; return; }
+  if (!('speechSynthesis' in window)) { btn.title = 'áudio não suportado'; return; }
   speechSynthesis.cancel();
   if (player?.timer) clearInterval(player.timer);
   const totalChars = t.text.length;
+  const totalMs = estMsOf(t.text);
+  const ptime = document.getElementById('ptime');
+  const setTime = frac => { if (ptime) ptime.textContent = `${fmtTime(totalMs * frac)} / ${fmtTime(totalMs)}`; };
   let doneChars = sentences.slice(0, sentenceIdx).join(' ').length;
   player = { sentenceIdx, paused: false, timer: null };
 
   const speakNext = () => {
     if (!player || player.sentenceIdx >= sentences.length) {
       if (bar) bar.style.width = '100%';
+      setTime(1);
       setPlayBtn('play', 'Ouvir');
       player = null; return;
     }
@@ -604,7 +910,9 @@ function speakFrom(t, sentenceIdx) {
     player.timer = setInterval(() => {
       if (!player || player.paused) return;
       const frac = Math.min(1, (Date.now() - started) / estMs);
-      if (bar) bar.style.width = `${Math.min(100, (doneChars + s.length * frac) / totalChars * 100)}%`;
+      const overall = Math.min(1, (doneChars + s.length * frac) / totalChars);
+      if (bar) bar.style.width = `${overall * 100}%`;
+      setTime(overall);
     }, 200);
     u.onend = u.onerror = () => {
       clearInterval(player?.timer);
@@ -683,7 +991,9 @@ function showItemForm(cat, item) {
     ${!ja ? field('Collocations', `<textarea name="collocations" rows="2">${esc((item?.collocations || []).join('\n'))}</textarea>`,
       'Uma por linha (ou separadas por vírgula).') : ''}
     <label class="f-check"><input type="checkbox" name="anki" ${item?.anki ? 'checked' : ''}>
-      <span>Está no Anki</span></label>`);
+      <span>Está no Anki</span></label>
+    <label class="f-check"><input type="checkbox" name="learned" ${item?.learned ? 'checked' : ''}>
+      <span>Já aprendi (não grifa mais nos textos com áudio)</span></label>`);
   const form = document.getElementById('entry-form');
   const back = () => showCategory(cat, null, item?.term || null);
   document.getElementById('f-back').addEventListener('click', back);
@@ -699,7 +1009,7 @@ function showItemForm(cat, item) {
       i.term.toLowerCase() === term.toLowerCase());
     if (dup) return formError(`“${term}” já está em ${cat.title}. Edita o item que já existe.`);
     const data = { term, meaning, sentence: String(fd.get('sentence') || '').trim(),
-      anki: fd.get('anki') === 'on' };
+      anki: fd.get('anki') === 'on', learned: fd.get('learned') === 'on' };
     if (ja) {
       data.reading = String(fd.get('reading') || '').trim();
       data.sentenceMeaning = String(fd.get('sentenceMeaning') || '').trim(); data.type=String(fd.get('type')||'').trim();
@@ -725,10 +1035,12 @@ function showTextForm(t) {
     ${field('Palavras novas', `<textarea name="newWords" rows="3">${esc((t?.newWords || []).join('\n'))}</textarea>`,
       'Uma por linha (ou separadas por vírgula). Ficam grifadas no texto.')}
     <label class="f-check"><input type="checkbox" name="anki" ${t?.anki ? 'checked' : ''}>
-      <span>Está no Anki</span></label>`);
+      <span>Está no Anki</span></label>
+    <label class="f-check"><input type="checkbox" name="studied" ${t?.studied ? 'checked' : ''}>
+      <span>Já estudei este texto (fica grifado na lista)</span></label>`);
   const form = document.getElementById('entry-form');
-  document.getElementById('f-back').addEventListener('click', showText);
-  document.getElementById('f-cancel').addEventListener('click', showText);
+  document.getElementById('f-back').addEventListener('click', editing ? showText : showTextList);
+  document.getElementById('f-cancel').addEventListener('click', editing ? showText : showTextList);
   form.elements.title.focus();
   form.addEventListener('submit', ev => {
     ev.preventDefault();
@@ -737,11 +1049,11 @@ function showTextForm(t) {
     const text = String(fd.get('text') || '').trim();
     if (!title || !text) return formError('Preenche pelo menos o título e o texto.');
     const data = { title, text, newWords: linesOf(String(fd.get('newWords') || '')),
-      anki: fd.get('anki') === 'on' };
+      anki: fd.get('anki') === 'on', studied: fd.get('studied') === 'on' };
     const L = DATA.languages[lang];
     if (editing) Object.assign(t, data);
     else { L.texts.push(data); textIndex = L.texts.length - 1; }
-    saveLocal();
+    ensureTextVocab(); saveLocal();
     showText();
   });
 }
@@ -752,12 +1064,12 @@ fetch('data.json')
   .then(d => {
     ORIGINAL = d;
     DATA = mergePublished(loadLocal(), d);  // base do aparelho + campos novos publicados
-    saveLocal();
+    ensureTextVocab(); saveLocal();
     showHome();
   })
   .catch(() => {
     const local = loadLocal();
-    if (local) { DATA = local; showHome(); return; }
+    if (local) { DATA = local; ensureTextVocab(); saveLocal(); showHome(); return; }
     app.innerHTML = `<p class="empty" style="text-align:center;margin-top:35vh">
       Não consegui carregar o <strong>data.json</strong>.<br>
       Rode o site com um servidor estático (veja o README) em vez de abrir o arquivo direto.</p>`;
