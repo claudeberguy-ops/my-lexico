@@ -3,6 +3,44 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.1.2 — 2026-12-27
+
+Correções e melhorias de UX/UI do teste completo da v5.1.1 (identidade
+de caderno mantida):
+
+- **Collocations sem resultado velho**: filtrar a palavra no passo 2
+  esconde o passo 3 quando a palavra escolhida sai do filtro e mostra
+  "nenhuma palavra com esse filtro" quando não sobra nada.
+- **Opções com contexto e zona de perigo**: exportar/importar separados
+  em Backup / Importar, cada botão dizendo o que faz (importar
+  data.json **substitui** a base, importar Anki **mescla**); Restaurar
+  original isolado em "Zona de perigo", vermelho, com aviso de apagar
+  inserções e sugestão de backup antes nas confirmações.
+- **Tags com estado certo**: pressionado = etiquetas visíveis
+  ("Tags ✓"), título alterna mostrar/ocultar.
+- **Player sem voz com saída**: aviso explica como ativar voz do idioma
+  no aparelho, sugere leitura do texto destacado e tem botão
+  **Copiar o texto**.
+- **Seleção acessível**: `aria-pressed`/`aria-current` em letras,
+  palavras do fluxo, lista de palavras e abas laterais; seleção marcada
+  também com contorno/▸/sublinhado, não só cor.
+- **Erro de formulário**: leva o foco ao primeiro campo inválido,
+  marca com `aria-invalid`/`aria-describedby` e contorno tracejado.
+- **Busca com contexto**: contagem de resultados, campo onde achou
+  (palavra/significado/exemplo/texto…) com trecho, botão limpar e, sem
+  resultado, atalhos "Adicionar como palavra" / "Novo texto".
+- **Toque ≥44px**: voltar/adicionar, letras, player, ícones do texto,
+  opções, abas e ferramentas.
+- **Movimento reduzido**: `prefers-reduced-motion` desliga flip,
+  inclinação e transições (inclusive os tempos de capa/yin-yang).
+- **Hierarquia/contraste**: títulos de categoria um pouco menores,
+  textos secundários mais escuros, barra Salvar sem cobrir o último
+  campo, idioma reconhecível na tela do yin-yang.
+- **Categorias vazias limpas**: sem alfabeto inútil nem mensagem
+  duplicada; índice só com letras que têm item.
+- **Plural e contagens**: "1 item / 3 itens", "9 palavras novas" e
+  contagem por categoria no menu.
+
 ## v5.1.1 — 2026-12-27
 
 - **Importar Anki corrigido** (erro "SQLite: página de tabela inválida

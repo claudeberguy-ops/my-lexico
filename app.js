@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '5.1.1';
+const APP_VERSION = '5.1.2';
 const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
 function getCoverStyle() {
   try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
@@ -34,6 +34,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* busca sem acento/caixa: espirito acha espírito */
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* título em letras recortadas de jornal (só títulos): cada letra um recorte
    com fonte/fundo/rotação variados, legível; layout não muda */
 function ransom(text, cls = '') {
@@ -236,7 +238,7 @@ async function importData(file, onDone, rerender) {
     const d = JSON.parse(txt);
     if (!validData(d)) throw new Error('formato');
     const ok = await confirmDialog(
-      `Importar esse data.json (${countItems(d)} itens/textos)? Ele substitui a base deste aparelho (${countItems(DATA)} itens/textos).`,
+      `Importar esse data.json (${countItems(d)} itens/textos)? ATENÇÃO: ele SUBSTITUI toda a base deste aparelho (${countItems(DATA)} itens/textos) — não mescla. Se quiser guardar a atual, cancela e exporta o data.json antes. Dá pra desfazer logo depois.`,
       'Importar');
     if (!ok) { onDone(null); return; }
     const snapshot = JSON.stringify(DATA);
@@ -277,7 +279,7 @@ async function importAnki(file, msg, rerender) {
        : '<p>Nenhum item novo — tudo já está no caderno.</p>'}
      ${plan.duplicates ? `<p>${plan.duplicates} já existiam/duplicados (ficam marcados “Está no Anki: Sim”).</p>` : ''}
      ${parsed.skipped ? `<p>${parsed.skipped} sem termo foram pulados.</p>` : ''}
-     <p class="anki-preview-note">Fica salvo só neste aparelho, na tua base.</p>`,
+     <p class="anki-preview-note">Mescla na tua base deste aparelho (não substitui o que já tem) e fica salvo só aqui. Dá pra desfazer logo depois.</p>`,
     plan.toAdd.length ? `Importar ${plan.toAdd.length}` : 'Marcar no Anki');
   if (!ok) { if (msg) msg.textContent = 'Importação do Anki cancelada.'; return; }
   const snapshot = JSON.stringify(DATA);
@@ -330,11 +332,19 @@ function dataTools() {
         <button id="cover-style-paisagem" aria-pressed="${getCoverStyle() === 'paisagem'}"
           class="${getCoverStyle() === 'paisagem' ? 'sel' : ''}">🏞 Paisagem</button>
       </div>
+      <p class="options-label">Backup — baixar uma cópia</p>
       <button role="menuitem" id="dt-export">${ICON.download} Exportar data.json</button>
-      <button role="menuitem" id="dt-import">${ICON.upload} Importar data.json</button>
+      <span class="options-hint">Baixa a base deste aparelho. Não apaga nada.</span>
       <button role="menuitem" id="dt-anki-export">${ICON.cards} Exportar Anki (.txt)</button>
+      <span class="options-hint">Baixa cartões pra importar no Anki. Não apaga nada.</span>
+      <p class="options-label">Importar — entra na base deste aparelho</p>
+      <button role="menuitem" id="dt-import">${ICON.upload} Importar data.json</button>
+      <span class="options-hint warn">⚠ Substitui toda a base atual (não mescla). Exporta um backup antes.</span>
       <button role="menuitem" id="dt-anki-import">${ICON.upload} Importar Anki (.apkg)</button>
-      <button role="menuitem" id="dt-restore">${ICON.restore} Restaurar original</button>
+      <span class="options-hint">Mescla os cartões nas categorias, sem apagar o que já tem.</span>
+      <p class="options-label danger-label">Zona de perigo</p>
+      <button role="menuitem" id="dt-restore" class="danger-btn">${ICON.restore} Restaurar original</button>
+      <span class="options-hint warn">⚠ Apaga as inserções manuais deste aparelho e volta ao data.json publicado.</span>
       <input type="file" id="dt-file" accept="application/json,.json" hidden>
       <input type="file" id="dt-anki-file" accept=".apkg,.colpkg,application/octet-stream" hidden>
       <span class="dt-msg" id="dt-msg" role="status"></span>
@@ -385,7 +395,7 @@ function bindDataTools(rerender) {
     if (chosen) importAnki(chosen, msg, rerender);
   });
   document.getElementById('dt-restore')?.addEventListener('click', async () => {
-    if (!await confirmDialog('Restaurar os dados originais do data.json? As inserções manuais salvas neste aparelho serão apagadas.', 'Restaurar')) return;
+    if (!await confirmDialog('Restaurar os dados originais? ATENÇÃO: as inserções manuais e importações deste aparelho serão APAGADAS. Se quiser guardar, cancela e exporta o data.json antes. Dá pra desfazer logo depois.', 'Apagar e restaurar')) return;
     const snapshot = JSON.stringify(DATA);
     if (restoreData()) {
       rerender();
@@ -429,7 +439,8 @@ function spiral() { return '<div class="spiral" aria-hidden="true"></div>'; }
 function tabsNav(activeId) {
   const cats = DATA.languages[lang].categories;
   return `<nav class="tabs" aria-label="Categorias">${cats.map((c, i) =>
-    `<button data-tab="${esc(c.id)}" class="${c.id === activeId ? 'sel' : ''}"
+    `<button data-tab="${esc(c.id)}" class="${c.id === activeId ? 'sel' : ''}" ${c.id === activeId ? 'aria-current="page"' : ''}
+       title="${esc(c.title)}${c.id === activeId ? ' (categoria atual)' : ''}"
        style="background:${TAB_COLORS[i % TAB_COLORS.length]}">${esc(c.title)}</button>`).join('')}</nav>`;
 }
 function bindTabs() {
@@ -648,7 +659,7 @@ function showHome(choosing = false) {
     </div>`;
     document.getElementById('open').addEventListener('click', () => {
       document.getElementById('cover').classList.add('opening');
-      setTimeout(() => showHome(true), 660);
+      setTimeout(() => showHome(true), reducedMotion() ? 0 : 660);
     });
     document.getElementById('cover-prev').addEventListener('click', () => {
       coverDay = coverDay === 1 ? 31 : coverDay - 1; showHome();
@@ -674,7 +685,7 @@ function showHome(choosing = false) {
             <button class="yy yy-en" data-lang="en" aria-label="English"><span>${'ENGLISH'.split('').join('<br>')}</span></button>
             <button class="yy yy-ja" data-lang="ja" aria-label="Japonês"><span>日<br>本<br>語</span></button>
           </div>
-          <p class="about">Toca num lado pra entrar naquele idioma.</p>
+          <p class="about">Toca num lado pra entrar naquele idioma: <strong>English</strong> (azul) ou <strong>Japonês 日本語</strong> (vermelho).</p>
         </div>
       </section>
     </div>`;
@@ -682,7 +693,7 @@ function showHome(choosing = false) {
   app.querySelectorAll('[data-lang]').forEach(b =>
     b.addEventListener('click', () => {
       const yy=app.querySelector('.yinyang'); yy.classList.add(b.dataset.lang==='en'?'expand-en':'expand-ja');
-      setTimeout(()=>{ lang = b.dataset.lang; textIndex = 0; showMenu(); }, 820);
+      setTimeout(()=>{ lang = b.dataset.lang; textIndex = 0; showMenu(); }, reducedMotion() ? 0 : 820);
     }));
 }
 
@@ -720,7 +731,9 @@ function showMenu() {
     const [x,y]=POS[i%POS.length];
     const words=c.title.split(' ');
     const label=words.length>1?`<span class="brush">${ransom(words[0],'ransom-menu')}</span><span class="brush-sub">${ransom(words.slice(1).join(' '),'ransom-menu-sub')}</span>`:`<span class="brush">${ransom(words[0],'ransom-menu')}</span>`;
-    return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" style="left:${x}%;top:${y}%;animation-delay:${i*45}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span></button>`;
+    const n = c.type === 'texts' ? (L.texts || []).length : (c.items || []).length;
+    const countLabel = c.type === 'texts' ? plural(n, 'texto', 'textos') : plural(n, 'item', 'itens');
+    return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" aria-label="${esc(c.title)}, ${countLabel}" style="left:${x}%;top:${y}%;animation-delay:${i*45}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span><span class="menu-count">${countLabel}</span></button>`;
   }).join('');
   const arrows = cats.map((c,i)=>{
     const [x,y]=POS[i%POS.length];
@@ -772,15 +785,24 @@ function showSearch(query = '') {
   const L = DATA.languages[lang];
   const q = fold(query.trim());
   const hits = [];
+  const fieldOf = (pairs) => {
+    for (const [label, v] of pairs) if (v && fold(v).includes(q)) {
+      const raw = String(v), at = fold(raw).indexOf(q);
+      const from = Math.max(0, at - 28), to = Math.min(raw.length, at + q.length + 42);
+      return { label, snippet: (from ? '…' : '') + raw.slice(from, to) + (to < raw.length ? '…' : '') };
+    }
+    return null;
+  };
   if (q) {
     const rank = name => { const n = fold(name); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3; };
-    for (const c of L.categories) for (const i of c.items || [])
-      if ([i.term, i.headword, i.reading, i.meaning, i.definition, i.sentence]
-          .some(v => v && fold(v).includes(q)))
-        hits.push({ cat: c, item: i, rank: rank(i.term) });
+    for (const c of L.categories) for (const i of c.items || []) {
+      const m = fieldOf([['palavra', i.term], ['palavra base', i.headword], ['leitura', i.reading],
+        ['significado', i.meaning], ['definição', i.definition], ['exemplo', i.sentence]]);
+      if (m) hits.push({ cat: c, item: i, rank: rank(i.term), ...m });
+    }
     (L.texts || []).forEach((t, idx) => {
-      if (fold(t.title + ' ' + t.text).includes(q))
-        hits.push({ text: t, idx, rank: rank(t.title) });
+      const m = fieldOf([['título', t.title], ['texto', t.text]]);
+      if (m) hits.push({ text: t, idx, rank: rank(t.title), ...m });
     });
     hits.sort((a, b) => a.rank - b.rank);
   }
@@ -791,19 +813,37 @@ function showSearch(query = '') {
       <button class="back" id="back">${ICON.back} menu</button>
       <h1>${ransom('Buscar')}</h1>
     </header>
-    <input class="global-search" id="global-search" type="search" autocomplete="off"
-      placeholder="palavra, significado, texto…" value="${esc(query)}"
-      aria-label="Buscar no caderno">
+    <div class="search-row">
+      <input class="global-search" id="global-search" type="search" autocomplete="off"
+        placeholder="palavra, significado, texto…" value="${esc(query)}"
+        aria-label="Buscar no caderno">
+      ${query ? '<button class="back" id="search-clear">limpar ✕</button>' : ''}
+    </div>
+    ${q ? `<p class="search-count" role="status">${hits.length
+        ? `${plural(hits.length, 'resultado', 'resultados')} para “${esc(query.trim())}”`
+        : `Nenhum resultado para “${esc(query.trim())}”.`}</p>` : ''}
     ${q ? (hits.length ? `<ul class="search-results">${hits.map((h, n) => `
       <li><button data-hit="${n}">
         <strong>${esc(h.text ? h.text.title : h.item.term)}</strong>
-        <span>${h.text ? 'Texto com áudio' : esc(h.cat.title)}${!h.text && h.item.meaning ? ' · ' + esc(h.item.meaning) : ''}</span>
+        <span>${h.text ? 'Texto com áudio' : esc(h.cat.title)} · achou em <em>${esc(h.label)}</em>: ${esc(h.snippet)}</span>
       </button></li>`).join('')}</ul>`
-      : `<p class="empty">Nada com “${esc(query.trim())}” no caderno ainda.</p>`)
+      : `<p class="empty">Nada com “${esc(query.trim())}” no caderno ainda. Quer guardar?</p>
+         <div class="item-tools">
+           <button id="search-add-word">${ICON.plus} Adicionar como palavra</button>
+           <button id="search-add-text">${ICON.plus} Novo texto</button>
+         </div>`)
     : '<p class="empty">Digita uma palavra ou significado pra achar em todas as categorias e textos.</p>'}
     </section>
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
+  document.getElementById('search-clear')?.addEventListener('click', () => showSearch(''));
+  document.getElementById('search-add-word')?.addEventListener('click', () => {
+    const cat = L.categories.find(c => c.type !== 'texts');
+    showItemForm(cat, null);
+    const term = document.querySelector('[name="term"]');
+    if (term) term.value = query.trim();
+  });
+  document.getElementById('search-add-text')?.addEventListener('click', () => showTextForm(null));
   const input = document.getElementById('global-search');
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
@@ -857,9 +897,10 @@ function showCategory(cat, letter = null, selected = null) {
   stopAudio();
   if (['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id)) return showFlowCategory(cat, letter, selected);
   const items = [...(cat.items || [])].sort(compareItems);
-  const letters = lang === 'ja' ? (cat.id === 'katakana' ? GOJUON_KATA : GOJUON)
+  const allLetters = lang === 'ja' ? (cat.id === 'katakana' ? GOJUON_KATA : GOJUON)
     : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const present = new Set(items.map(i => initialKey(i, cat)));
+  const letters = allLetters.filter(l => present.has(l)); // sem alfabeto inútil
   const visible = letter ? items.filter(i => initialKey(i, cat) === letter) : items;
   const current = visible.find(i => i.term === selected) || visible[0] || null;
 
@@ -873,18 +914,16 @@ function showCategory(cat, letter = null, selected = null) {
       <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button>
     </header>
     <div class="cat-grid">
-      <nav class="letters" aria-label="Índice">
-        <button data-letter="" class="${letter ? '' : 'sel'}" title="Todas">•</button>
-        ${letters.map(l => `<button data-letter="${l}" ${present.has(l) ? '' : 'disabled'}
+      ${items.length ? `<nav class="letters" aria-label="Índice por letra">
+        <button data-letter="" class="${letter ? '' : 'sel'}" aria-pressed="${!letter}" title="Todas as letras">todas</button>
+        ${letters.map(l => `<button data-letter="${l}" aria-pressed="${letter === l}"
           class="${letter === l ? 'sel' : ''}">${l}</button>`).join('')}
       </nav>
       <ul class="word-list">
-        ${visible.length ? '' : `<li class="empty-note">${items.length
-          ? 'Nada com essa letra ainda.'
-          : `Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item.`}</li>`}
-        ${visible.map(i => `<li><button data-term="${esc(i.term)}"
-          class="${current && i.term === current.term ? 'sel' : ''}">${esc(i.term)}</button></li>`).join('')}
-      </ul>
+        ${visible.length ? '' : '<li class="empty-note">Nada com essa letra ainda.</li>'}
+        ${visible.map(i => `<li><button data-term="${esc(i.term)}" ${current && i.term === current.term ? 'aria-current="true"' : ''}
+          class="${current && i.term === current.term ? 'sel' : ''}">${current && i.term === current.term ? '▸ ' : ''}${esc(i.term)}</button></li>`).join('')}
+      </ul>` : ''}
       <article class="detail">
         ${current ? `
           <div class="cat-tag">${esc(cat.title)}</div>
@@ -904,8 +943,8 @@ function showCategory(cat, letter = null, selected = null) {
             <button id="edit-item">${ICON.pen} Editar</button>
             <button id="del-item" class="danger">${ICON.trash} Apagar</button>
           </div>`
-        : `<p class="empty">Ainda não tem nada aqui. Toca em <strong>Adicionar</strong> para
-             escrever o primeiro item direto no caderno.</p>`}
+        : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong>
+             pra escrever o primeiro item, ou importa do Anki nas Opções do menu.</p>`}
       </article>
     </div>
     </section>
@@ -980,16 +1019,30 @@ function showFlowCategory(cat, letter=null, word=null){
   app.innerHTML=`<div class="book">${spiral()}${tabsNav(cat.id)}<section class="page flip">
     <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${ransom(cat.title)}</h1>${searchBtn()}
     <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
-    ${items.length ? '' : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item — primeiro a palavra base, depois o item inteiro.</p>`}
-    <div class="flow">
-      <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.map(l=>`<button data-fl="${l}" ${present.has(l)?'':'disabled'} class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
-      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*45}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
-      ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
-    </div></section></div>`;
+    ${items.length ? '' : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item — primeiro a palavra base, depois o item inteiro — ou importa do Anki nas Opções do menu.</p>`}
+    ${items.length ? `<div class="flow">
+      <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.filter(l=>present.has(l)).map(l=>`<button data-fl="${l}" aria-pressed="${letter===l}" class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
+      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" aria-pressed="${!!(word&&w.toLowerCase()===word.toLowerCase())}" style="animation-delay:${i*45}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}<p class="empty flow-none" id="flow-none" hidden>Nenhuma palavra com esse filtro. Limpa a busca ou escolhe outra letra.</p></div></div>`:''}
+      ${word?`<div class="flow-step pop-in" id="flow-results"><h3>3 · ${esc(cat.title)} — ${esc(word)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
+    </div>` : ''}</section></div>`;
   document.getElementById('back').addEventListener('click',showMenu); bindTabs(); bindSearch();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
   app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
-  document.getElementById('flow-search')?.addEventListener('input',e=>{const q=fold(e.target.value);app.querySelectorAll('[data-fw]').forEach(b=>b.style.display=fold(b.dataset.fw).includes(q)?'':'none');});
+  document.getElementById('flow-search')?.addEventListener('input',e=>{
+    const q=fold(e.target.value.trim());
+    let visibleCount=0, selectedVisible=false;
+    app.querySelectorAll('[data-fw]').forEach(b=>{
+      const show=!q||fold(b.dataset.fw).includes(q);
+      b.style.display=show?'':'none';
+      if(show){visibleCount++; if(b.classList.contains('sel')) selectedVisible=true;}
+      if(q&&!show){b.classList.remove('sel');b.setAttribute('aria-pressed','false');}
+    });
+    const none=document.getElementById('flow-none'); if(none) none.hidden=visibleCount>0;
+    /* sem resultado (ou palavra escolhida fora do filtro): passo 3 some,
+       nada de resultado velho na tela */
+    const results=document.getElementById('flow-results');
+    if(results) results.hidden = !!q && !selectedVisible;
+  });
   app.querySelectorAll('[data-fw]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,letter,b.dataset.fw)));
   app.querySelectorAll('[data-learned]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.learned); it.learned=!it.learned; saveLocal(); showFlowCategory(cat,letter,word);}));
   app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
@@ -1030,7 +1083,7 @@ function showTextList() {
       <li class="text-row ${t.studied ? 'studied' : ''}">
         <button class="text-open" data-open="${i}">
           <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${esc(t.title)}</span>
-          <span class="text-meta">${(t.newWords || []).filter(w => !isLearned(w)).length} palavra(s) nova(s)${t.anki ? ' · no Anki' : ''}</span>
+          <span class="text-meta">${plural((t.newWords || []).filter(w => !isLearned(w)).length, 'palavra nova', 'palavras novas')}${t.anki ? ' · no Anki' : ''}</span>
         </button>
         <button class="studied-toggle" data-studied="${i}" aria-pressed="${!!t.studied}"
           title="${t.studied ? 'Estudado — tocar pra desmarcar' : 'Marcar como estudado'}">
@@ -1090,8 +1143,8 @@ function showText() {
           title="Destacar seleção do texto">${ICON.marker}<span>Destacar</span></button>
         <button class="icon-btn" id="dict-menu-btn" aria-expanded="false"
           title="Adicionar selecionado ao dicionário">${ICON.bookPlus}<span>Dicionário</span></button>
-        <button class="icon-btn" id="mark-toggle" aria-pressed="false"
-          title="Mostrar/ocultar etiquetas e grifos">${ICON.eye}<span>Tags</span></button>
+        <button class="icon-btn on" id="mark-toggle" aria-pressed="true"
+          title="Ocultar etiquetas e grifos">${ICON.eye}<span>Tags ✓</span></button>
       </div>
       <div class="foot-pop" id="mark-pop" hidden>
         <span class="sel-label">seleciona no texto:</span>
@@ -1121,6 +1174,12 @@ function showText() {
         <span class="player-title">${esc(t.title)}</span>
         <span class="player-time" id="ptime">00:00 / ${fmtTime(estMsOf(t.text))}</span>
       </div>
+      <div class="voice-note" id="voice-note" hidden>
+        <p>🔇 Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
+        Instala/ativa uma voz ${lang === 'en' ? 'em inglês' : 'em japonês'} nas configurações de
+        texto-para-fala do aparelho, ou lê o texto destacado na tela.</p>
+        <button id="copy-text" type="button">Copiar o texto</button>
+      </div>
     </div>
     </section>
     </div>`;
@@ -1147,6 +1206,10 @@ function showText() {
   document.getElementById('play').addEventListener('click', () => togglePlay(t));
   document.getElementById('fwd').addEventListener('click', () => advance(t));
   document.getElementById('restart').addEventListener('click', () => speakFrom(t, 0));
+  document.getElementById('copy-text')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(t.text); showToast('Texto copiado.'); }
+    catch { showToast('Não consegui copiar neste aparelho.'); }
+  });
   /* sem voz no aparelho: desabilita e explica, em vez de botão morto */
   const updateVoiceUI = () => {
     const hasVoice = nativeTts() || ('speechSynthesis' in window && speechSynthesis.getVoices().length > 0);
@@ -1154,6 +1217,8 @@ function showText() {
       const b = document.getElementById(id);
       if (b) { b.disabled = !hasVoice; b.title = hasVoice ? b.title : 'Sem voz disponível neste aparelho/navegador'; }
     }
+    const note = document.getElementById('voice-note');
+    if (note) note.hidden = hasVoice;
     if (!hasVoice) {
       const pt = document.getElementById('ptime');
       if (pt) pt.textContent = 'sem voz neste aparelho';
@@ -1242,9 +1307,10 @@ function showText() {
     const page = document.querySelector('.page');
     const hidden = page.classList.toggle('hide-tags');
     document.querySelector('.study-text')?.classList.toggle('hide-marks', hidden);
-    e.currentTarget.classList.toggle('on', hidden);
+    e.currentTarget.classList.toggle('on', !hidden);
     e.currentTarget.title = hidden ? 'Mostrar etiquetas e grifos' : 'Ocultar etiquetas e grifos';
-    e.currentTarget.setAttribute('aria-pressed', String(hidden));
+    e.currentTarget.setAttribute('aria-pressed', String(!hidden)); // pressionado = tags visíveis
+    e.currentTarget.querySelector('span').textContent = hidden ? 'Tags' : 'Tags ✓';
   });
 }
 
@@ -1308,6 +1374,8 @@ function speakFrom(t, sentenceIdx) {
         const b = document.getElementById(id);
         if (b) { b.disabled = true; b.title = 'Sem voz disponível neste aparelho/navegador'; }
       }
+      const note = document.getElementById('voice-note');
+      if (note) note.hidden = false;
     };
     if (nativeTts()) {
       const id = ++ttsSeq;
@@ -1385,10 +1453,29 @@ function formShell(title, backLabel, body) {
     </section>
     </div>`;
 }
-function formError(msg) {
+function formError(msg, fieldNames = []) {
   const e = document.getElementById('f-error');
-  e.textContent = msg; e.hidden = false;
-  e.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  e.textContent = msg; e.hidden = false; e.tabIndex = -1;
+  const form = document.getElementById('entry-form');
+  form.querySelectorAll('[aria-invalid="true"]').forEach(x => {
+    x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby');
+  });
+  let first = null;
+  for (const name of fieldNames) {
+    const f = form.elements[name];
+    if (f && !String(f.value || '').trim()) {
+      f.setAttribute('aria-invalid', 'true');
+      f.setAttribute('aria-describedby', 'f-error');
+      f.classList.add('invalid');
+      f.addEventListener('input', () => {
+        f.removeAttribute('aria-invalid'); f.classList.remove('invalid');
+      }, { once: true });
+      first = first || f;
+    }
+  }
+  if (!first && fieldNames.length) first = form.elements[fieldNames[0]] || null;
+  (first || e).focus({ preventScroll: false });
+  (first || e).scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
 }
 const linesOf = v => v.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
 
@@ -1431,10 +1518,10 @@ function showItemForm(cat, item) {
     const fd = new FormData(form);
     const term = String(fd.get('term') || '').trim();
     const meaning = String(fd.get('meaning') || '').trim();
-    if (!term || !meaning) return formError('Preenche pelo menos o item e o significado.');
+    if (!term || !meaning) return formError('Preenche pelo menos o item e o significado.', ['term', 'meaning']);
     const dup = (cat.items || []).some(i => i !== item &&
       i.term.toLowerCase() === term.toLowerCase());
-    if (dup) return formError(`“${term}” já está em ${cat.title}. Edita o item que já existe.`);
+    if (dup) return formError(`“${term}” já está em ${cat.title}. Edita o item que já existe.`, ['term']);
     const data = { term, meaning, sentence: String(fd.get('sentence') || '').trim(),
       headword: fd.has('headword') ? String(fd.get('headword') || '').trim() : (item?.headword || ''),
       anki: fd.get('anki') === 'on', learned: fd.get('learned') === 'on' };
@@ -1475,7 +1562,7 @@ function showTextForm(t) {
     const fd = new FormData(form);
     const title = String(fd.get('title') || '').trim();
     const text = String(fd.get('text') || '').trim();
-    if (!title || !text) return formError('Preenche pelo menos o título e o texto.');
+    if (!title || !text) return formError('Preenche pelo menos o título e o texto.', ['title', 'text']);
     const data = { title, text, newWords: linesOf(String(fd.get('newWords') || '')),
       anki: fd.get('anki') === 'on', studied: fd.get('studied') === 'on' };
     const L = DATA.languages[lang];
