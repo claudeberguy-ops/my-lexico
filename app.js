@@ -632,15 +632,53 @@ function showCategory(cat, letter = null, selected = null) {
 }
 
 
-/* fluxo letra → palavra → itens (Collocations/Chunks/Phrasal/Idioms) */
+/* fluxo letra → palavra pura → itens que contêm a palavra
+   (Collocations/Chunks/Phrasal/Idioms/Expressões)
+   Passo 2 mostra só a palavra pura: hand, kitchen — nunca o termo
+   inteiro (hand-painted, hand-painted art). Clicar na palavra pura
+   abre o passo 3 com os itens que contêm essa palavra.
+   A palavra pura vem do campo headword, se houver; senão é derivada
+   dos tokens do termo (hífen e espaço separam: hand-painted art →
+   hand, painted, art; kitchen table → kitchen, table). */
+const FLOW_STOPWORDS=new Set(['a','an','the','of','to','in','on','at','for','with','and','or','your','my','his','her','their','it','is','be']);
+function flowWordsOf(item){
+  const hw=String(item?.headword||'').trim();
+  if(hw) return [hw];
+  const term=String(item?.term||'').trim();
+  if(!term) return [];
+  if(lang==='ja'){
+    const parts=term.split(/[\s・、，。／/]+/).map(x=>x.trim()).filter(Boolean);
+    return parts.length?parts:[term];
+  }
+  const toks=term.split(/[^A-Za-zÀ-ÿ']+/).filter(Boolean)
+    .filter(t=>!FLOW_STOPWORDS.has(t.toLowerCase()));
+  return toks.length?toks:[term];
+}
+function flowHead(item){ return flowWordsOf(item)[0]||''; }
+function flowInitial(w){
+  if(lang==='ja'){
+    const ch=kataToHira(w)[0]||'';
+    return GOJUON.find(r=>GOJUON_ROWS[r].includes(ch)||GOJUON_ROWS[r].includes(w[0]))||ch;
+  }
+  return (w[0]||'').toUpperCase();
+}
 function showFlowCategory(cat, letter=null, word=null){
   const items=[...(cat.items||[])].sort(compareItems);
   const letters=lang==='ja'?GOJUON:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  const head=i=>lang==='ja'?i.term:i.term.split(/\s+/)[0].replace(/[^A-Za-zÀ-ÿ-]/g,'');
-  const present=new Set(items.map(i=>initialKey(i)));
-  const inLetter=letter?items.filter(i=>initialKey(i)===letter):[];
-  const words=[...new Map(inLetter.map(i=>[head(i).toLowerCase(),head(i)])).values()];
-  const chosen=word?inLetter.filter(i=>head(i).toLowerCase()===word.toLowerCase()):[];
+  // Se veio o termo inteiro (ex.: voltar do formulário), reduz à palavra pura.
+  if(word){
+    const exact=items.find(i=>i.term.toLowerCase()===String(word).toLowerCase());
+    const pure=exact?flowHead(exact):flowWordsOf({term:word})[0];
+    if(pure && pure.toLowerCase()!==String(word).toLowerCase()) word=pure;
+    if(!letter && word) letter=flowInitial(word);
+  }
+  const present=new Set(items.flatMap(i=>flowWordsOf(i).map(flowInitial)));
+  const words=letter?[...new Map(items.flatMap(i=>flowWordsOf(i))
+    .filter(w=>flowInitial(w)===letter)
+    .map(w=>[w.toLowerCase(),w])).values()]
+    .sort((a,b)=>lang==='ja'?a.localeCompare(b,'ja'):a.localeCompare(b,'en',{sensitivity:'base'})):[];
+  const chosen=word?items.filter(i=>flowWordsOf(i)
+    .some(w=>w.toLowerCase()===String(word).toLowerCase())):[];
   app.innerHTML=`<div class="book">${spiral()}${tabsNav(cat.id)}<section class="page flip">
     <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${esc(cat.title)}</h1>
     <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
@@ -979,6 +1017,8 @@ function showItemForm(cat, item) {
     ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}">`)}
     ${ja ? field('Leitura / furigana (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}">`,
       'É pela leitura que entra na ordem gojūon.') : ''}
+    ${['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id) ? field('Palavra pura (passo 2 do fluxo)', `<input name="headword" autocomplete="off" value="${esc(item?.headword || '')}" placeholder="ex.: hand, kitchen">`,
+      'É esta palavra sozinha que aparece no passo 2; o item inteiro só aparece no passo 3. Vazio = derivar do termo.') : ''}
     ${field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="noun, verb, substantivo…">`)}
     ${!ja?field('Pronúncia',`<input name="pronunciation" autocomplete="off" value="${esc(item?.pronunciation||'')}" placeholder="/…/">`):''}
     ${!ja?field('Definição (EN)',`<textarea name="definition" rows="2">${esc(item?.definition||'')}</textarea>`):''}
@@ -1009,6 +1049,7 @@ function showItemForm(cat, item) {
       i.term.toLowerCase() === term.toLowerCase());
     if (dup) return formError(`“${term}” já está em ${cat.title}. Edita o item que já existe.`);
     const data = { term, meaning, sentence: String(fd.get('sentence') || '').trim(),
+      headword: fd.has('headword') ? String(fd.get('headword') || '').trim() : (item?.headword || ''),
       anki: fd.get('anki') === 'on', learned: fd.get('learned') === 'on' };
     if (ja) {
       data.reading = String(fd.get('reading') || '').trim();

@@ -142,7 +142,8 @@
               "pronunciation": "/hænd ˈpeɪntɪd ɑːt/",
               "definition": "art painted by hand, not by computer",
               "sentenceTranslation": "Eu amo arte pintada à mão.",
-              "chunks": []
+              "chunks": [],
+              "headword": "hand"
             },
             {
               "anki": false,
@@ -154,7 +155,8 @@
               "pronunciation": "/ˈkɪtʃɪn ˈteɪbl/",
               "definition": "a table in a kitchen, used for eating and playing games at home",
               "sentenceTranslation": "Jogamos cartas na mesa da cozinha.",
-              "chunks": []
+              "chunks": [],
+              "headword": "kitchen"
             }
           ],
           "title": "Collocations",

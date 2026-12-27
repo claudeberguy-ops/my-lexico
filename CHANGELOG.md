@@ -3,6 +3,19 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.5 — 2026-12-26
+
+- **Fluxo letra → palavra pura → item corrigido** (Collocations, Chunks,
+  Phrasal verbs, Idioms e Expressões): o passo 2 mostra só a **palavra
+  pura** — letra H mostra **hand**, letra K mostra **kitchen** — nunca o
+  termo composto (hand-painted). Clicando na palavra pura, o passo 3
+  mostra os itens que contêm essa palavra, com significado:
+  hand → hand-painted art, kitchen → kitchen table.
+- A palavra pura vem do campo novo **headword** ("Palavra pura" no
+  formulário, editável) ou é derivada dos tokens do termo (hífen/espaço
+  separam, palavras vazias como a/the/of ficam fora), então bases antigas
+  salvas no aparelho também corrigem sem precisar reeditar.
+
 ## v5.0.4 — 2026-12-26
 
 - **Papel de parede da capa no menu de opções**: dá pra escolher
