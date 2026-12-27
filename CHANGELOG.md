@@ -24,28 +24,7 @@ Design aprovado nas prévias de 2026-12-26, publicado a pedido do Berg.
 - Animações suaves, sem seções novas; v4 (inserção manual/localStorage/
   exportar/importar) mantida.
 
-- **31 capas** estilo livros/cadernos escolares clássicos dos anos 90, uma
-  para cada dia do mês: dia 1 = capa 1, …, dia 31 = capa 31 (em meses com
-  menos dias, entram as primeiras). Ao abrir o site, carrega a capa do dia
-  atual, pela data local do aparelho.
-- Temas: geométrico 90s, espaço e planetas, corrida xadrez, grafite urbano,
-  oceano e surf, dinossauro, futebol, neon synthwave, skate street,
-  mapa-múndi, raios de tempestade, camuflagem, quadriculado, listras
-  colegiais, bolinhas retrô, montanhas aventura, foguete retrô, guitarra
-  rock, pixel game 8-bit, ondas japonesas, deserto faroeste, gelo ártico,
-  vulcão lava, floresta de pinheiros, trem e ferrovia, avião nas nuvens,
-  BMX radical, pirata caveira, realeza clássica, circuitos tech e eclipse
-  galáctico. Pegada unissex, mais masculina.
-- Capas desenhadas só em CSS/SVG dentro do código — nenhuma imagem externa
-  nem arquivo de imagem novo. Cada capa tem paleta, padrão, motivo e
-  tipografia próprios, mantendo espiral, "My Lexico" em destaque, "By Berg",
-  o texto do dicionário pessoal e o botão "Abrir o caderno" (com a mesma
-  passada de folha).
-- Selinho discreto na capa ("capa do dia 26 · avião nas nuvens") e setinhas
-  **‹ ›** para folhear as 31 capas; recarregar a página volta para a capa
-  de hoje.
-- Nenhuma seção nova; todas as funcionalidades da v4.0 mantidas (inserção
-  manual, localStorage, exportar/importar, categorias, player).
+- Layout da v4.0 mantido; só entraram os pontos aprovados nas prévias.
 
 ## v4.0 — 2026-12-26
 

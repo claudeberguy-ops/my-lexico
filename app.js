@@ -246,12 +246,13 @@ function showHome(choosing = false) {
         <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span><span class="sticker s3">✎</span><span class="sticker s4">あ</span></div><svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>
         <div class="cover-inner">
           <div class="cover-kicker">Caderno de estudos</div>
-          <h1 class="cover-title" style="font-family:${FONT[cv.font]}">My Lexico</h1>
-          <div class="cover-sub">meu dicionário pessoal</div>
+          <div class="cover-label"><h1 style="font-family:${FONT[cv.font]}">My Lexico</h1>
+          <div class="sub">meu dicionário pessoal</div></div>
           <div class="by">By Berg</div>
           <p class="about">Inglês e japonês: palavras, collocations, chunks, phrasal verbs,
           idioms e textos com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
           <button class="open-btn" id="open">${ICON.book} Abrir o caderno</button>
+          <div class="cover-stripes" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="cover-nav">
             <button id="cover-prev" aria-label="Capa anterior">‹</button>
             <span class="cover-badge">${isToday ? `capa do dia ${today}` : `capa ${coverDay}/31 · hoje é dia ${today}`} · ${esc(cv.name)}</span>
