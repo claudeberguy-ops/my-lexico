@@ -43,6 +43,34 @@ function loadLocal() {
 function saveLocal() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(DATA)); } catch { /* aparelho sem espaço/permissão */ }
 }
+/* Mescla a base publicada nos dados do aparelho: campos novos do data.json
+   (tipo, pronúncia, definição, tradução, chunks) entram nos itens que já
+   existiam, sem apagar inserções/edições manuais do usuário. Sem isso, quem
+   abriu a v4 ficava preso nos dados antigos e não via as mudanças da v5. */
+function mergePublished(local, published) {
+  if (!local) return JSON.parse(JSON.stringify(published));
+  for (const lk of ['en', 'ja']) {
+    const L = local.languages[lk], P = published.languages[lk];
+    if (!L || !P) continue;
+    for (const pc of P.categories) {
+      const lc = L.categories.find(c => c.id === pc.id);
+      if (!lc || !Array.isArray(pc.items)) continue;
+      lc.items = lc.items || [];
+      for (const pi of pc.items) {
+        const li = lc.items.find(i => i.term.toLowerCase() === pi.term.toLowerCase());
+        if (!li) { lc.items.push(JSON.parse(JSON.stringify(pi))); continue; }
+        for (const [k, v] of Object.entries(pi))
+          if (li[k] === undefined || li[k] === '' || (Array.isArray(li[k]) && !li[k].length && Array.isArray(v) && v.length))
+            li[k] = JSON.parse(JSON.stringify(v));
+      }
+    }
+    for (const pt of P.texts || []) {
+      const lt = (L.texts || []).find(t => t.title === pt.title);
+      if (!lt) (L.texts = L.texts || []).push(JSON.parse(JSON.stringify(pt)));
+    }
+  }
+  return local;
+}
 function exportData() {
   const blob = new Blob([JSON.stringify(DATA, null, 2) + '\n'], { type: 'application/json' });
   const a = document.createElement('a');
@@ -379,7 +407,7 @@ function initialKey(item) {
 
 function showCategory(cat, letter = null, selected = null) {
   stopAudio();
-  if (['collocations','chunks','phrasal-verbs','idioms'].includes(cat.id)) return showFlowCategory(cat, letter, selected);
+  if (['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id)) return showFlowCategory(cat, letter, selected);
   const items = [...(cat.items || [])].sort(compareItems);
   const letters = lang === 'ja' ? GOJUON : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const present = new Set(items.map(i => initialKey(i)));
@@ -407,9 +435,10 @@ function showCategory(cat, letter = null, selected = null) {
       <article class="detail">
         ${current ? `
           <div class="cat-tag">${esc(cat.title)}</div>
-          <h2><span class="hl">${esc(current.term)}</span></h2>
-          ${current.type?`<p class="word-type">${esc(current.type)} ${current.pronunciation?`<span class="pron">${esc(current.pronunciation)}</span>`:''}</p>`:''}
-          ${current.reading ? `<p class="sentence">${esc(current.reading)}</p>` : ''}
+          <h2><span class="hl">${current.reading?`<ruby>${esc(current.term)}<rt>${esc(current.reading)}</rt></ruby>`:esc(current.term)}</span></h2>
+          ${lang==='ja'?`<p class="ja-tags"><span>${esc(cat.title)}</span>${current.type?`<span>${esc(current.type)}</span>`:''}<span>${current.anki?'no Anki':'fora do Anki'}</span></p>`:''}
+          ${(current.type||current.pronunciation)?`<p class="word-type">${esc(current.type||'')} ${current.pronunciation?`<span class="pron">${esc(current.pronunciation)}</span>`:''}</p>`:''}
+
           ${current.definition?`<div class="dict-sec"><h3>Definição</h3><p>${esc(current.definition)}</p></div>`:''}
           <div class="dict-sec"><h3>Significado</h3><p class="meaning"><span class="hl">${esc(current.meaning)}</span></p></div>
           ${current.sentence ? `<div class="dict-sec"><h3>Exemplo</h3><p class="sentence">“${esc(current.sentence)}”</p>${current.sentenceTranslation?`<p class="sentence-meaning">${esc(current.sentenceTranslation)}</p>`:''}</div>` : ''}
@@ -448,8 +477,8 @@ function showCategory(cat, letter = null, selected = null) {
 /* fluxo letra → palavra → itens (Collocations/Chunks/Phrasal/Idioms) */
 function showFlowCategory(cat, letter=null, word=null){
   const items=[...(cat.items||[])].sort(compareItems);
-  const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  const head=i=>i.term.split(/\s+/)[0].replace(/[^A-Za-zÀ-ÿ-]/g,'');
+  const letters=lang==='ja'?GOJUON:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const head=i=>lang==='ja'?i.term:i.term.split(/\s+/)[0].replace(/[^A-Za-zÀ-ÿ-]/g,'');
   const present=new Set(items.map(i=>initialKey(i)));
   const inLetter=letter?items.filter(i=>initialKey(i)===letter):[];
   const words=[...new Map(inLetter.map(i=>[head(i).toLowerCase(),head(i)])).values()];
@@ -459,12 +488,13 @@ function showFlowCategory(cat, letter=null, word=null){
     <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
     <div class="flow">
       <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.map(l=>`<button data-fl="${l}" ${present.has(l)?'':'disabled'} class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
-      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><div class="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*90}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
-      ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong><p>${esc(i.meaning)}</p>${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}<div class="item-tools small"><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
+      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*90}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
+      ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
     </div></section></div>`;
   document.getElementById('back').addEventListener('click',showMenu); bindTabs();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
   app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
+  document.getElementById('flow-search')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();app.querySelectorAll('[data-fw]').forEach(b=>b.style.display=b.dataset.fw.toLowerCase().includes(q)?'':'none');});
   app.querySelectorAll('[data-fw]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,letter,b.dataset.fw)));
   app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
   app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); if(confirm(`Apagar “${it.term}”?`)){cat.items=cat.items.filter(i=>i!==it);saveLocal();showFlowCategory(cat,letter,word);}}));
@@ -495,13 +525,19 @@ function showText() {
     </header>
     ${t ? `
     <div class="text-grid">
-      <p class="study-text">${highlight(t.text, t.newWords || [])}</p>
+      <p class="study-text">${highlight(t.text, [...(t.newWords||[]), ...(t.userMarks||[])])}</p>
       <aside class="new-words">
         <h3>Palavras que eu não sabia</h3>
         <ul>${(t.newWords || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
       </aside>
     </div>
-    <div class="text-tools"><button id="mark-btn">✎ grifar seleção</button><button id="mark-toggle">mostrar/ocultar grifos</button></div><div class="player slim">
+    <div class="text-tools"><button id="mark-btn">✎ grifar seleção</button><button id="mark-toggle">mostrar/ocultar grifos</button></div>
+        <div class="item-tools small discreet">
+      <button id="edit-text">${ICON.pen} Editar texto</button>
+      <button id="del-text" class="danger">${ICON.trash} Apagar texto</button>
+      <span class="anki">Está no Anki: ${t.anki ? 'Sim' : 'Não'}</span>
+    </div>
+    <div class="player slim">
       <div class="player-title">${ICON.phones} ${esc(t.title)}</div>
       <div class="progress" aria-hidden="true"><div id="bar"></div></div>
       <div class="player-btns">
@@ -511,11 +547,7 @@ function showText() {
         <button id="next" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>próx. ${ICON.next}</button>
       </div>
     </div>
-    <div class="item-tools">
-      <button id="edit-text">${ICON.pen} Editar texto</button>
-      <button id="del-text" class="danger">${ICON.trash} Apagar texto</button>
-      <span class="anki">Está no Anki: ${t.anki ? 'Sim' : 'Não'}</span>
-    </div>`
+`
     : `<p class="empty">Ainda não tem texto aqui. Toca em <strong>Novo texto</strong> para
        escrever um texto de estudo direto no caderno.</p>`}
     </section>
@@ -537,7 +569,8 @@ function showText() {
   document.getElementById('fwd').addEventListener('click', () => advance(t));
   document.getElementById('mark-btn')?.addEventListener('click',()=>{
     const sel=window.getSelection(); if(!sel||sel.isCollapsed){alert('Seleciona um trecho do texto primeiro, depois toca em grifar.');return;}
-    try{const r=sel.getRangeAt(0); const m=document.createElement('mark'); m.className='user-mark'; r.surroundContents(m); sel.removeAllRanges();}catch{alert('Seleciona dentro de um mesmo trecho do texto.');}
+    const phrase=sel.toString().trim(); if(!phrase) return;
+    t.userMarks=[...new Set([...(t.userMarks||[]),phrase])]; saveLocal(); showText();
   });
   document.getElementById('mark-toggle')?.addEventListener('click',()=>document.querySelector('.study-text')?.classList.toggle('hide-marks'));
 }
@@ -636,9 +669,9 @@ function showItemForm(cat, item) {
     'chunks': 'Chunk', 'phrasal-verbs': 'Phrasal verb', 'idioms': 'Idiom' }[cat.id] || 'Item');
   formShell(editing ? `Editar em ${cat.title}` : `Novo item em ${cat.title}`, 'voltar', `
     ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}">`)}
-    ${cat.id === 'kanji' ? field('Leitura (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}">`,
-      'É pela leitura que o kanji entra na ordem gojūon.') : ''}
-    ${!ja?field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="noun, verb…">`):''}
+    ${ja ? field('Leitura / furigana (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}">`,
+      'É pela leitura que entra na ordem gojūon.') : ''}
+    ${field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="noun, verb, substantivo…">`)}
     ${!ja?field('Pronúncia',`<input name="pronunciation" autocomplete="off" value="${esc(item?.pronunciation||'')}" placeholder="/…/">`):''}
     ${!ja?field('Definição (EN)',`<textarea name="definition" rows="2">${esc(item?.definition||'')}</textarea>`):''}
     ${field('Significado (PT) *', `<input name="meaning" required autocomplete="off" value="${esc(item?.meaning || '')}">`)}
@@ -668,8 +701,8 @@ function showItemForm(cat, item) {
     const data = { term, meaning, sentence: String(fd.get('sentence') || '').trim(),
       anki: fd.get('anki') === 'on' };
     if (ja) {
-      if (cat.id === 'kanji') data.reading = String(fd.get('reading') || '').trim();
-      data.sentenceMeaning = String(fd.get('sentenceMeaning') || '').trim();
+      data.reading = String(fd.get('reading') || '').trim();
+      data.sentenceMeaning = String(fd.get('sentenceMeaning') || '').trim(); data.type=String(fd.get('type')||'').trim();
       data.collocations = item?.collocations || [];
     } else {
       data.collocations = linesOf(String(fd.get('collocations') || '')); data.type=String(fd.get('type')||'').trim(); data.pronunciation=String(fd.get('pronunciation')||'').trim(); data.definition=String(fd.get('definition')||'').trim(); data.sentenceTranslation=String(fd.get('sentenceTranslation')||'').trim(); data.chunks=linesOf(String(fd.get('chunks')||''));
@@ -718,7 +751,8 @@ fetch('data.json')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(d => {
     ORIGINAL = d;
-    DATA = loadLocal() || JSON.parse(JSON.stringify(d));  // inserções manuais têm prioridade
+    DATA = mergePublished(loadLocal(), d);  // base do aparelho + campos novos publicados
+    saveLocal();
     showHome();
   })
   .catch(() => {

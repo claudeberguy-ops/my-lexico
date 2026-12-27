@@ -3,6 +3,33 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.2 — 2026-12-26
+
+Auditoria completa contra tudo que o Berg pediu (sem release ainda):
+
+- **Causa raiz corrigida:** quem abriu a v4 tinha os dados antigos salvos no
+  aparelho e não via os campos novos da v5 dentro dos menus. Agora a base
+  publicada é mesclada na base do aparelho (tipo, pronúncia, definição,
+  tradução, chunks entram; inserções manuais ficam). Sem exportação
+  automática: cada usuário segue com a sua base.
+- Palavras soltas: verbete completo (tipo, pronúncia, Definição EN,
+  Significado PT, exemplo + tradução, Collocations/Chunks só se fizer
+  parte, máx. 2, seção vazia some) e detalhe ocupando a largura toda no
+  tablet/celular (antes caía na coluna estreita do índice).
+- Collocations/Chunks/Phrasal verbs/Idioms: letra → palavras animadas
+  (com digitar/pesquisar) → palavra → itens animados com significado,
+  definição, exemplo e tradução. Expressões (japonês) no mesmo fluxo
+  gojūon.
+- Japonês: furigana sobre a palavra, etiquetas (categoria/tipo/Anki),
+  significado PT, exemplo + tradução, leitura editável em todas as
+  categorias.
+- Texto com áudio: player slim como último elemento, bem embaixo;
+  grifar seleção salva o grifo na base do aparelho; opções menores e
+  discretas (adicionar/editar/apagar).
+- Etiquetinha lateral selecionada ainda mais destacada.
+- Mantidos: 31 capas (dia 1 = atual), yin-yang de idioma, menu à mão com
+  data atual, layout da v4 fora dos pontos aprovados, inserção manual.
+
 ## v5.0.1 — 2026-12-26
 
 Correções apontadas pelo Berg no tablet (sem release ainda):

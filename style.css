@@ -374,3 +374,16 @@ svg.ic.fill{fill:currentColor;stroke:none}
 .yinyang.expand-ja .yy-ja{width:100%;background:#c0392b!important;border-radius:50%!important}
 .yinyang.expand-en .yy-ja{opacity:0;transform:translateX(30%)}
 .yinyang.expand-ja .yy-en{opacity:0;transform:translateX(-30%)}
+
+/* ---------- v5.0.2 auditoria: menus por dentro ---------- */
+.detail{grid-column:1/-1}
+@media(min-width:760px){.detail{grid-column:auto}}
+.tabs button.sel{transform:translateX(14px) scale(1.18);font-size:.8rem;padding:16px 7px;outline:3px solid #1d2129;box-shadow:5px 7px 16px rgba(0,0,0,.5)}
+.flow-search{font:inherit;font-size:1rem;padding:8px 14px;border:2px dashed #8a93a5;border-radius:999px;background:rgba(255,255,255,.8);width:min(340px,90%);margin-bottom:12px}
+.flow-meaning{font-size:1.2rem}.flow-def{font-style:italic;color:#3c4353}
+.ja-tags{display:flex;gap:7px;flex-wrap:wrap}.ja-tags span{font-family:Verdana,sans-serif;font-size:.72rem;font-weight:700;color:#fff;background:#1e7d4f;border-radius:999px;padding:4px 12px}
+.ja-tags span:nth-child(2){background:#1f5fa8}.ja-tags span:nth-child(3){background:#5b3a8e}
+.detail ruby rt{font-size:.38em;color:#c0392b;font-family:Verdana,sans-serif}
+.item-tools.discreet{margin-top:8px;opacity:.85}.item-tools.discreet button{font-size:.78rem;padding:4px 12px}
+.player.slim{bottom:6px}
+.cat-head .add-btn{font-size:.88rem;padding:6px 15px}
