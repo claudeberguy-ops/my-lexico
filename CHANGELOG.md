@@ -3,6 +3,15 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.1.3 — 2026-12-27
+
+- **Responsivo por tamanho de tela** (celular/tablet/desktop, web e
+  APK): no celular o círculo central do menu encolhe, as letras
+  recortadas das categorias ficam menores, as categorias são
+  reposicionadas pra não sobrepor o centro (English/日本語, Kanji,
+  Palavras soltas), as contagens não cobrem mais as figurinhas e as
+  abas laterais cabem sem estourar a tela.
+
 ## v5.1.2 — 2026-12-27
 
 Correções e melhorias de UX/UI do teste completo da v5.1.1 (identidade
