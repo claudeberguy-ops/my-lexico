@@ -466,3 +466,40 @@ svg.ic.fill{fill:currentColor;stroke:none}
 .cover-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .cover.landscape::after{display:none} /* sem elástico: é papel de parede */
 .cover.landscape .cover-inner{z-index:2}
+
+/* ---------- v5.0.6: correções do teste no navegador ---------- */
+/* voltar na tela de idioma (yin-yang) pra capa */
+.lang-back{position:absolute;top:18px;left:52px;z-index:5}
+/* busca global */
+.search-open{margin-left:8px}
+.global-search{font:inherit;font-size:1.15rem;width:100%;max-width:560px;margin:14px 0 6px;
+  padding:10px 18px;border:2.5px dashed #8a93a5;border-radius:999px;background:rgba(255,255,255,.85);color:var(--ink)}
+.global-search:focus{outline:none;border-color:var(--orange);background:#fff}
+.search-results{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px;max-width:640px}
+.search-results button{display:block;width:100%;text-align:left;background:rgba(255,255,255,.65);
+  border:2px solid var(--ink);border-radius:4px 16px 16px 4px;padding:10px 16px;color:inherit}
+.search-results button:hover{background:var(--marker);transform:rotate(-.4deg)}
+.search-results strong{font-family:var(--hand);font-size:1.15rem;display:block}
+.search-results span{font-size:.9rem;opacity:.8}
+.empty-note{font-style:italic;line-height:1.6;padding:10px 6px;list-style:none}
+/* índice de letras: alvo de toque decente no tablet */
+.cat-grid{grid-template-columns:54px 1fr}
+.letters{gap:4px;scrollbar-width:thin;padding:4px 2px}
+.letters button{min-height:42px;min-width:42px;font-size:1.18rem;padding:6px 0;
+  border:1.5px solid rgba(138,147,165,.45);background:rgba(255,255,255,.5)}
+.letters button.sel{border-color:var(--red);background:#fff}
+@media(min-width:760px){.cat-grid{grid-template-columns:58px 290px 1fr}}
+/* play visível: ícone escuro no círculo branco */
+.player-row .play-btn{color:#14213d;background:#fff}
+.player-row .play-btn .ic{fill:#14213d;color:#14213d;width:22px;height:22px}
+.player-row .play-btn:hover{color:var(--orange)}
+.player-row .play-btn:hover .ic{fill:var(--orange);color:var(--orange)}
+/* menu: itens (Idioms!) não somem na animação de entrada */
+.menu-item{animation-duration:.28s}
+.menu-item.hand{opacity:1}
+/* formulário: Salvar sempre à mão, grudado embaixo */
+.f-actions{position:sticky;bottom:8px;z-index:5;background:rgba(253,252,245,.94);
+  border:2px solid var(--ink);border-radius:16px;padding:10px 12px;
+  box-shadow:0 10px 24px rgba(0,0,0,.28)}
+/* engrenagem reconhecível, um pouco maior */
+.options-btn .ic{width:25px;height:25px}

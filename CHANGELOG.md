@@ -3,6 +3,31 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.0.6 — 2026-12-26
+
+Correções do teste no navegador + voltar na escolha de idioma:
+
+- **Voltar na tela do yin-yang**: botão "voltar" leva de volta pra capa.
+- **Player não pula mais pro fim**: erro de voz do navegador não avança
+  frase a frase até 00:48/00:48 sem som — reseta pra 00:00, barra vazia e
+  avisa "sem voz neste aparelho/navegador". Abre sempre em 00:00 e o ícone
+  de play ficou escuro e visível no círculo branco.
+- **APK usa a voz nativa do Android**: o app web agora chama a ponte
+  `AndroidLexico.speak` (antes só tentava `speechSynthesis`, que o WebView
+  não tem) — pausar para a frase e continuar relê a mesma frase.
+- **Grifo não esconde mais trecho do texto**: marcação em passada única,
+  sem aninhar `<mark>` dentro de `<mark>` nem quebrar o HTML.
+- **Busca no caderno**: botão "buscar" no menu, nas categorias e nos
+  textos — acha por palavra, significado, definição, frase e título/texto,
+  e tocar no resultado abre o item/texto.
+- **Categoria vazia avisa**: Chunks, Phrasal verbs, Idioms e Expressões
+  mostram mensagem e orientação em vez de página em branco.
+- **Índice de Katakana em katakana** (ア カ サ…), não mais em hiragana.
+- **Índice de letras maior**: botões de 42px, alvo de toque decente.
+- **Idioms visível no menu**: animação de entrada mais curta.
+- **Engrenagem de verdade** nas opções (antes parecia um sol/asterisco).
+- **Salvar do formulário grudado embaixo**, sempre à mão sem rolar tudo.
+
 ## v5.0.5 — 2026-12-26
 
 - **Fluxo letra → palavra pura → item corrigido** (Collocations, Chunks,

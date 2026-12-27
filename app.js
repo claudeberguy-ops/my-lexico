@@ -213,7 +213,8 @@ const ICON = {
   download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 20h15"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 20h15"/></svg>',
   restore: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9a8 8 0 1 1-.6 5"/><path d="M4 4v5h5"/></svg>',
-  gear: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+  gear: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.6 2.4h2.8l.5 2.9c.7.25 1.35.6 1.95 1.05l2.75-1.15 2 2-1.15 2.75c.45.6.8 1.25 1.05 1.95l2.9.5v2.8l-2.9.5c-.25.7-.6 1.35-1.05 1.95l1.15 2.75-2 2-2.75-1.15c-.6.45-1.25.8-1.95 1.05l-.5 2.9h-2.8l-.5-2.9c-.7-.25-1.35-.6-1.95-1.05l-2.75 1.15-2-2 1.15-2.75c-.45-.6-.8-1.25-1.05-1.95l-2.9-.5v-2.8l2.9-.5c.25-.7.6-1.35 1.05-1.95L3.4 7.2l2-2 2.75 1.15c.6-.45 1.25-.8 1.95-1.05zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>',
+  search: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg>',
   save: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></svg>',
   pencil: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path class="acc" d="M5.2 18.6 6.4 14 15.8 4.7a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9.9 17.6z"/><path d="M14.6 6l3.4 3.4M4 20.4c3.8.6 8.4.4 12.6-.8" class="acc-line"/></svg>',
   cards: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="6" width="13" height="14" rx="1.6" transform="rotate(-5 10 13)"/><path d="M7 3.6h11.5a1.6 1.6 0 0 1 1.6 1.6v11"/><path class="acc-line" d="m6.8 13.4 2.6 2.6 4.8-5.6"/></svg>',
@@ -253,7 +254,12 @@ function stopAudio() {
   if (player?.timer) clearInterval(player.timer);
   player = null;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  try { window.AndroidLexico?.stopSpeak(); } catch { /* navegador comum */ }
 }
+/* voz nativa do APK (WebView não tem speechSynthesis): a ponte Android
+   avisa o fim de cada frase por window.__lexicoTtsDone(id) */
+let ttsSeq = 0;
+const nativeTts = () => !!(window.AndroidLexico && window.AndroidLexico.speak);
 
 /* ---------- capas do dia (v5.0): 31 capas anos 90 em CSS/SVG ---------- */
 /* padrões desenhados só com gradientes CSS (sem imagens) */
@@ -458,6 +464,7 @@ function showHome(choosing = false) {
   app.innerHTML = `
     <div class="book">${spiral()}
       <section class="page flip book-bg">
+        <button class="back lang-back" id="lang-back">${ICON.back} voltar</button>
         <div class="home yin-wrap">
           <h1>My Lexico</h1><div class="by">By Berg</div>
           <div class="yinyang" role="group" aria-label="Escolher idioma">
@@ -474,6 +481,7 @@ function showHome(choosing = false) {
         </div>
       </section>
     </div>`;
+  document.getElementById('lang-back').addEventListener('click', () => showHome());
   app.querySelectorAll('[data-lang]').forEach(b =>
     b.addEventListener('click', () => {
       const yy=app.querySelector('.yinyang'); yy.classList.add(b.dataset.lang==='en'?'expand-en':'expand-ja');
@@ -492,7 +500,7 @@ function showMenu() {
     const [x,y]=POS[i%POS.length];
     const words=esc(c.title).split(' ');
     const label=words.length>1?`<span class="brush">${words[0]}</span><span class="brush-sub">${words.slice(1).join(' ')}</span>`:`<span class="brush">${words[0]}</span>`;
-    return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" style="left:${x}%;top:${y}%;animation-delay:${i*90}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span></button>`;
+    return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" style="left:${x}%;top:${y}%;animation-delay:${i*45}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span></button>`;
   }).join('');
   const arrows = cats.map((c,i)=>{
     const [x,y]=POS[i%POS.length];
@@ -506,7 +514,7 @@ function showMenu() {
   app.innerHTML=`
     <div class="book">${spiral()}
     <section class="page flip hand-menu-page">
-      <button class="back" id="back">${ICON.back} voltar</button>
+      <button class="back" id="back">${ICON.back} voltar</button> ${searchBtn()}
       <div class="menu hand-menu">
         <div class="hand-head"><span class="hand-lang">${esc(L.label)}</span>
         <span class="hand-date">Data: ${dateStr} ☆</span></div>
@@ -524,12 +532,70 @@ function showMenu() {
       </div>
       ${dataTools()}
     </section></div>`;
-  document.getElementById('back').addEventListener('click',()=>showHome(true));
+  document.getElementById('back').addEventListener('click',()=>showHome(true)); bindSearch();
   bindDataTools(showMenu);
   app.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>{
     const cat=cats.find(c=>c.id===b.dataset.cat);
     cat.type==='texts'?showTextList():showCategory(cat);
   }));
+}
+
+/* ---------- busca em tudo (categorias + textos do idioma) ---------- */
+function searchBtn() {
+  return `<button class="back search-open" id="search-open" title="Buscar no caderno">${ICON.search} buscar</button>`;
+}
+function bindSearch() {
+  document.getElementById('search-open')?.addEventListener('click', () => showSearch());
+}
+function showSearch(query = '') {
+  stopAudio();
+  const L = DATA.languages[lang];
+  const q = query.trim().toLowerCase();
+  const hits = [];
+  if (q) {
+    for (const c of L.categories) for (const i of c.items || [])
+      if ([i.term, i.headword, i.reading, i.meaning, i.definition, i.sentence]
+          .some(v => v && String(v).toLowerCase().includes(q)))
+        hits.push({ cat: c, item: i });
+    (L.texts || []).forEach((t, idx) => {
+      if ((t.title + ' ' + t.text).toLowerCase().includes(q))
+        hits.push({ text: t, idx });
+    });
+  }
+  app.innerHTML = `
+    <div class="book">${spiral()}
+    <section class="page flip">
+    <header class="cat-head">
+      <button class="back" id="back">${ICON.back} menu</button>
+      <h1>Buscar</h1>
+    </header>
+    <input class="global-search" id="global-search" type="search" autocomplete="off"
+      placeholder="palavra, significado, texto…" value="${esc(query)}"
+      aria-label="Buscar no caderno">
+    ${q ? (hits.length ? `<ul class="search-results">${hits.map((h, n) => `
+      <li><button data-hit="${n}">
+        <strong>${esc(h.text ? h.text.title : h.item.term)}</strong>
+        <span>${h.text ? 'Texto com áudio' : esc(h.cat.title)}${!h.text && h.item.meaning ? ' · ' + esc(h.item.meaning) : ''}</span>
+      </button></li>`).join('')}</ul>`
+      : `<p class="empty">Nada com “${esc(query.trim())}” no caderno ainda.</p>`)
+    : '<p class="empty">Digita uma palavra ou significado pra achar em todas as categorias e textos.</p>'}
+    </section>
+    </div>`;
+  document.getElementById('back').addEventListener('click', showMenu);
+  const input = document.getElementById('global-search');
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  let debounce = null;
+  input.addEventListener('input', () => {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => showSearch(input.value), 250);
+  });
+  app.querySelectorAll('[data-hit]').forEach(b =>
+    b.addEventListener('click', () => {
+      const h = hits[+b.dataset.hit];
+      if (h.text) { textIndex = h.idx; showText(); }
+      else showCategory(h.cat, null, h.item.term);
+    }));
 }
 
 /* ---------- tela de categoria ---------- */
@@ -550,11 +616,17 @@ function compareItems(a, b) {
   }
   return ka.localeCompare(kb, 'ja');
 }
-function initialKey(item) {
+const GOJUON_KATA = ['ア','カ','サ','タ','ナ','ハ','マ','ヤ','ラ','ワ'];
+const hiraToKata = s => [...String(s)].map(ch => {
+  const c = ch.codePointAt(0);
+  return (c >= 0x3041 && c <= 0x3096) ? String.fromCodePoint(c + 0x60) : ch;
+}).join('');
+function initialKey(item, cat = null) {
   const term = typeof item === 'string' ? item : (item.reading || item.term);
   if (lang === 'ja') {
     const ch = kataToHira(term)[0] || '';
-    return GOJUON.find(r => GOJUON_ROWS[r].includes(ch) || GOJUON_ROWS[r].includes(term[0])) || ch;
+    const row = GOJUON.find(r => GOJUON_ROWS[r].includes(ch) || GOJUON_ROWS[r].includes(term[0])) || ch;
+    return cat?.id === 'katakana' ? hiraToKata(row) : row; // índice em katakana na tela de Katakana
   }
   return (term[0] || '').toUpperCase();
 }
@@ -563,9 +635,10 @@ function showCategory(cat, letter = null, selected = null) {
   stopAudio();
   if (['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id)) return showFlowCategory(cat, letter, selected);
   const items = [...(cat.items || [])].sort(compareItems);
-  const letters = lang === 'ja' ? GOJUON : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  const present = new Set(items.map(i => initialKey(i)));
-  const visible = letter ? items.filter(i => initialKey(i) === letter) : items;
+  const letters = lang === 'ja' ? (cat.id === 'katakana' ? GOJUON_KATA : GOJUON)
+    : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const present = new Set(items.map(i => initialKey(i, cat)));
+  const visible = letter ? items.filter(i => initialKey(i, cat) === letter) : items;
   const current = visible.find(i => i.term === selected) || visible[0] || null;
 
   app.innerHTML = `
@@ -574,6 +647,7 @@ function showCategory(cat, letter = null, selected = null) {
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} menu</button>
       <h1>${esc(cat.title)}</h1>
+      ${searchBtn()}
       <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button>
     </header>
     <div class="cat-grid">
@@ -583,6 +657,9 @@ function showCategory(cat, letter = null, selected = null) {
           class="${letter === l ? 'sel' : ''}">${l}</button>`).join('')}
       </nav>
       <ul class="word-list">
+        ${visible.length ? '' : `<li class="empty-note">${items.length
+          ? 'Nada com essa letra ainda.'
+          : `Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item.`}</li>`}
         ${visible.map(i => `<li><button data-term="${esc(i.term)}"
           class="${current && i.term === current.term ? 'sel' : ''}">${esc(i.term)}</button></li>`).join('')}
       </ul>
@@ -612,7 +689,7 @@ function showCategory(cat, letter = null, selected = null) {
     </section>
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
-  bindTabs();
+  bindTabs(); bindSearch();
   document.getElementById('add-item').addEventListener('click', () => showItemForm(cat, null));
   if (current) {
     document.getElementById('learned-item').addEventListener('click', () => {
@@ -680,14 +757,15 @@ function showFlowCategory(cat, letter=null, word=null){
   const chosen=word?items.filter(i=>flowWordsOf(i)
     .some(w=>w.toLowerCase()===String(word).toLowerCase())):[];
   app.innerHTML=`<div class="book">${spiral()}${tabsNav(cat.id)}<section class="page flip">
-    <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${esc(cat.title)}</h1>
+    <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${esc(cat.title)}</h1>${searchBtn()}
     <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
+    ${items.length ? '' : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item — primeiro a palavra base, depois o item inteiro.</p>`}
     <div class="flow">
       <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.map(l=>`<button data-fl="${l}" ${present.has(l)?'':'disabled'} class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
-      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*90}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
+      ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" style="animation-delay:${i*45}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}</div></div>`:''}
       ${word?`<div class="flow-step pop-in"><h3>3 · ${esc(cat.title)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
     </div></section></div>`;
-  document.getElementById('back').addEventListener('click',showMenu); bindTabs();
+  document.getElementById('back').addEventListener('click',showMenu); bindTabs(); bindSearch();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
   app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
   document.getElementById('flow-search')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();app.querySelectorAll('[data-fw]').forEach(b=>b.style.display=b.dataset.fw.toLowerCase().includes(q)?'':'none');});
@@ -699,12 +777,16 @@ function showFlowCategory(cat, letter=null, word=null){
 
 /* ---------- texto com áudio ---------- */
 function highlight(text, words) {
-  let out = esc(text);
-  [...words].sort((a, b) => b.length - a.length).forEach(w => {
-    const re = new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-    out = out.replace(re, '<mark>$1</mark>');
-  });
-  return out;
+  /* passada única: regex combinada (mais longa primeiro) sobre o texto cru.
+     O jeito antigo substituía palavra por palavra no HTML já marcado e uma
+     palavra podia casar dentro do <mark> anterior, aninhando/quebrando o
+     HTML e escondendo trecho do texto com as tags ligadas. */
+  const list = [...new Set((words || []).map(w => String(w).trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  if (!list.length) return esc(text);
+  const re = new RegExp(`(${list.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return String(text).split(re).map((part, i) =>
+    i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join('');
 }
 
 /* lista dos textos já estudados: grifar/marcar se foi estudado ou não */
@@ -718,6 +800,7 @@ function showTextList() {
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} menu</button>
       <h1>Texto com áudio</h1>
+      ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
     <p class="text-list-hint">Textos já estudados — toca no título pra abrir.
@@ -737,7 +820,7 @@ function showTextList() {
     </section>
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
-  bindTabs();
+  bindTabs(); bindSearch();
   document.getElementById('add-text').addEventListener('click', () => showTextForm(null));
   app.querySelectorAll('[data-open]').forEach(b =>
     b.addEventListener('click', () => { textIndex = +b.dataset.open; showText(); }));
@@ -762,6 +845,7 @@ function showText() {
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} textos</button>
       <h1>Texto com áudio</h1>
+      ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
     <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${esc(t.title)}</span></h2>
@@ -804,7 +888,7 @@ function showText() {
       </div>
     </footer>
     <div class="player slim">
-      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+      <div class="progress" aria-hidden="true"><div id="bar" style="width:0%"></div></div>
       <div class="player-row">
         <button id="prev" title="Texto anterior" aria-label="Texto anterior" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prevTrack}</button>
         <button id="play" class="play-btn" title="Ouvir" aria-label="Ouvir">${ICON.play}</button>
@@ -819,7 +903,7 @@ function showText() {
     </section>
     </div>`;
   document.getElementById('back').addEventListener('click', showTextList);
-  bindTabs();
+  bindTabs(); bindSearch();
   document.getElementById('add-text').addEventListener('click', () => showTextForm(null));
   document.getElementById('studied-btn').addEventListener('click', () => {
     t.studied = !t.studied; saveLocal(); showText();
@@ -922,52 +1006,97 @@ function sentencesOf(text) {
 function speakFrom(t, sentenceIdx) {
   const sentences = sentencesOf(t.text);
   const bar = document.getElementById('bar');
-  const btn = document.getElementById('play');
-  if (!('speechSynthesis' in window)) { btn.title = 'áudio não suportado'; return; }
-  speechSynthesis.cancel();
-  if (player?.timer) clearInterval(player.timer);
+  const ptime = document.getElementById('ptime');
   const totalChars = t.text.length;
   const totalMs = estMsOf(t.text);
-  const ptime = document.getElementById('ptime');
+  const setBar = frac => { if (bar) bar.style.width = `${Math.min(1, Math.max(0, frac)) * 100}%`; };
   const setTime = frac => { if (ptime) ptime.textContent = `${fmtTime(totalMs * frac)} / ${fmtTime(totalMs)}`; };
+  const resetPlayer = msg => {
+    if (player?.timer) clearInterval(player.timer);
+    player = null;
+    setBar(0); setTime(0);
+    setPlayBtn('play', 'Ouvir');
+    if (msg && ptime) ptime.textContent = msg;
+  };
+  if (!nativeTts() && !('speechSynthesis' in window))
+    return resetPlayer('áudio não suportado neste aparelho');
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  try { window.AndroidLexico?.stopSpeak(); } catch { /* ok */ }
+  if (player?.timer) clearInterval(player.timer);
   let doneChars = sentences.slice(0, sentenceIdx).join(' ').length;
-  player = { sentenceIdx, paused: false, timer: null };
+  player = { sentenceIdx, paused: false, timer: null, t, gen: ++ttsSeq };
+  setBar(totalChars ? doneChars / totalChars : 0);
+  setTime(totalChars ? doneChars / totalChars : 0);
 
   const speakNext = () => {
     if (!player || player.sentenceIdx >= sentences.length) {
-      if (bar) bar.style.width = '100%';
-      setTime(1);
+      if (player?.timer) clearInterval(player.timer);
+      player = null;
+      setBar(1); setTime(1);
       setPlayBtn('play', 'Ouvir');
-      player = null; return;
+      return;
     }
     const s = sentences[player.sentenceIdx];
-    const u = new SpeechSynthesisUtterance(s);
-    u.lang = DATA.languages[lang].speechLang;
     const started = Date.now();
     const estMs = Math.max(1200, s.length * 75);
+    clearInterval(player.timer);
     player.timer = setInterval(() => {
       if (!player || player.paused) return;
       const frac = Math.min(1, (Date.now() - started) / estMs);
       const overall = Math.min(1, (doneChars + s.length * frac) / totalChars);
-      if (bar) bar.style.width = `${overall * 100}%`;
-      setTime(overall);
+      setBar(overall); setTime(overall);
     }, 200);
-    u.onend = u.onerror = () => {
+    const advanceSentence = () => {
       clearInterval(player?.timer);
       doneChars += s.length + 1;
       if (player) { player.sentenceIdx++; speakNext(); }
     };
+    /* Erro de voz NÃO avança: antes, cada frase errava e pulava pra
+       seguinte, o player ia direto pro fim (00:48/00:48) sem som. */
+    const voiceError = () => resetPlayer('sem voz neste aparelho/navegador');
+    if (nativeTts()) {
+      const id = ++ttsSeq;
+      player.ttsId = id;
+      window.__lexicoTtsDone = doneId => {
+        if (player && player.ttsId === Number(doneId) && !player.paused) advanceSentence();
+      };
+      try { window.AndroidLexico.speak(id, s, DATA.languages[lang].speechLang); }
+      catch { voiceError(); }
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(s);
+    u.lang = DATA.languages[lang].speechLang;
+    const voice = speechSynthesis.getVoices()
+      .find(v => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
+    if (voice) u.voice = voice;
+    let ended = false;
+    u.onend = () => { if (!ended) { ended = true; advanceSentence(); } };
+    u.onerror = e => {
+      if (ended) return;
+      ended = true;
+      if (e.error === 'interrupted' || e.error === 'canceled') return; // troca de frase/pausa nossa
+      voiceError();
+    };
     speechSynthesis.speak(u);
   };
+  player.resumeSentence = speakNext;
   setPlayBtn('pause', 'Pausar');
   speakNext();
 }
 
 function togglePlay(t) {
-  const btn = document.getElementById('play');
   if (!player) { speakFrom(t, 0); return; }
-  if (player.paused) { speechSynthesis.resume(); player.paused = false; setPlayBtn('pause', 'Pausar'); }
-  else { speechSynthesis.pause(); player.paused = true; setPlayBtn('play', 'Continuar'); }
+  if (player.paused) {
+    player.paused = false;
+    setPlayBtn('pause', 'Pausar');
+    if (nativeTts()) player.resumeSentence?.();       // nativo não pausa: relê a frase
+    else speechSynthesis.resume();
+  } else {
+    player.paused = true;
+    setPlayBtn('play', 'Continuar');
+    if (nativeTts()) { try { window.AndroidLexico.stopSpeak(); } catch { /* ok */ } }
+    else speechSynthesis.pause();
+  }
 }
 
 function advance(t) {
