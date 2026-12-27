@@ -11,8 +11,8 @@ uma cópia da versão é guardada no GitHub (tag/release da versão).
   termo composto (hand-painted). Clicando na palavra pura, o passo 3
   mostra os itens que contêm essa palavra, com significado:
   hand → hand-painted art, kitchen → kitchen table.
-- A palavra pura vem do campo novo **headword** ("Palavra pura" no
-  formulário, editável) ou é derivada dos tokens do termo (hífen/espaço
+- A palavra pura vem do campo novo **headword** ("Palavra base", primeiro campo do
+  formulário de inserção manual, antes do item inteiro; editável) ou é derivada dos tokens do termo (hífen/espaço
   separam, palavras vazias como a/the/of ficam fora), então bases antigas
   salvas no aparelho também corrigem sem precisar reeditar.
 

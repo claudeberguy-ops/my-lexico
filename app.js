@@ -1011,14 +1011,16 @@ const linesOf = v => v.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
 function showItemForm(cat, item) {
   const editing = !!item;
   const ja = lang === 'ja';
-  const termLabel = ja ? 'Palavra' : ({ 'palavras-soltas': 'Palavra (EN)', 'collocations': 'Collocation',
+  const isFlow = ['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id);
+  const termLabel = ja ? (cat.id === 'expressoes' ? 'Expressão' : 'Palavra')
+    : ({ 'palavras-soltas': 'Palavra (EN)', 'collocations': 'Collocation',
     'chunks': 'Chunk', 'phrasal-verbs': 'Phrasal verb', 'idioms': 'Idiom' }[cat.id] || 'Item');
   formShell(editing ? `Editar em ${cat.title}` : `Novo item em ${cat.title}`, 'voltar', `
-    ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}">`)}
+    ${isFlow ? field('Palavra base', `<input name="headword" autocomplete="off" value="${esc(item?.headword || '')}" placeholder="ex.: hand, kitchen">`,
+      'Primeiro a palavra base sozinha (hand): é ela que aparece no passo 2. Depois o item inteiro (hand-painted art), que só aparece no passo 3. Vazio = derivar do item.') : ''}
+    ${field(termLabel + ' *', `<input name="term" required autocomplete="off" value="${esc(item?.term || '')}" placeholder="${isFlow ? 'ex.: hand-painted art' : ''}">`)}
     ${ja ? field('Leitura / furigana (hiragana)', `<input name="reading" autocomplete="off" value="${esc(item?.reading || '')}">`,
       'É pela leitura que entra na ordem gojūon.') : ''}
-    ${['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id) ? field('Palavra pura (passo 2 do fluxo)', `<input name="headword" autocomplete="off" value="${esc(item?.headword || '')}" placeholder="ex.: hand, kitchen">`,
-      'É esta palavra sozinha que aparece no passo 2; o item inteiro só aparece no passo 3. Vazio = derivar do termo.') : ''}
     ${field('Tipo da palavra',`<input name="type" autocomplete="off" value="${esc(item?.type||'')}" placeholder="noun, verb, substantivo…">`)}
     ${!ja?field('Pronúncia',`<input name="pronunciation" autocomplete="off" value="${esc(item?.pronunciation||'')}" placeholder="/…/">`):''}
     ${!ja?field('Definição (EN)',`<textarea name="definition" rows="2">${esc(item?.definition||'')}</textarea>`):''}
@@ -1038,7 +1040,7 @@ function showItemForm(cat, item) {
   const back = () => showCategory(cat, null, item?.term || null);
   document.getElementById('f-back').addEventListener('click', back);
   document.getElementById('f-cancel').addEventListener('click', back);
-  form.elements.term.focus();
+  (form.elements.headword || form.elements.term).focus();
   form.addEventListener('submit', ev => {
     ev.preventDefault();
     const fd = new FormData(form);
