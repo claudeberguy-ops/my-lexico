@@ -113,4 +113,4 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v5.0** (2026-12-26). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v5.2.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.

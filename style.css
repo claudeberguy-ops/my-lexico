@@ -665,3 +665,123 @@ svg.ic.fill{fill:currentColor;stroke:none}
   .menu-item.hand .doodle svg{width:30px}
   .hand-date{display:none}
 }
+
+/* ---------- v5.2.0: hierarquia, leitura e limpeza (identidade mantida) ---------- */
+/* 1. Leitura: tinta mais escura, pauta mais suave, corpo maior com respiro */
+:root{--ink:#12161f;--line:#c7d8ee;--margin:#e5a3a3}
+body{font-size:17px}
+.page{padding:28px 42px 48px 56px}
+.cover{padding:44px 42px 40px 56px}
+.meaning{font-size:1.42rem;line-height:1.68}
+.sentence{font-size:1.22rem;line-height:1.82}
+.sentence-meaning{font-size:1.14rem;line-height:1.72}
+.dict-sec{margin:18px 0}
+.dict-sec p{font-size:1.13rem;line-height:1.78;margin:6px 0}
+.collocs{font-size:1.1rem;line-height:1.85}
+.study-text{font-size:1.28rem;line-height:1.98}
+.new-words ul{line-height:1.9;font-size:1.05rem}
+.word-list button{font-size:1.28rem;line-height:1.45;padding:10px 16px}
+.flow-meaning{font-size:1.3rem;line-height:1.65}
+.flow-def{font-size:1.08rem;line-height:1.7}
+.empty,.empty-note{font-size:1.18rem;line-height:1.75}
+.entry-form input[type="text"],.entry-form input:not([type]),.entry-form textarea{
+  font-size:1.18rem;line-height:1.65;padding:10px 12px}
+.about{line-height:1.72}
+
+/* 2. Navegação: aba selecionada óbvia, outras recuadas; voltar sempre igual */
+.tabs button{opacity:.6;filter:saturate(.7);transform:translateX(-2px) scale(.96)}
+.tabs button:hover{opacity:.92;filter:saturate(1);transform:translateX(3px)}
+.tabs button.sel{opacity:1;filter:saturate(1.15);transform:translateX(16px) scale(1.22);
+  font-size:.84rem;padding:18px 8px;outline:3px solid #1d2129;
+  box-shadow:5px 7px 16px rgba(0,0,0,.5);text-decoration:underline;text-underline-offset:4px;z-index:2}
+.back{min-height:48px;padding:10px 20px;font-size:1.05rem;flex:none}
+.cat-head{align-items:center;row-gap:10px}
+.cat-head .back{order:-1}
+.lang-back{top:22px;left:56px}
+/* nomes das categorias sempre legíveis: etiqueta de papel atrás do recorte */
+.menu-item.hand .brush,.menu-item.hand .brush-sub{
+  background:rgba(255,253,244,.94);border:2px solid #14206b;border-radius:6px;
+  padding:2px 12px;box-shadow:2px 3px 0 rgba(20,32,107,.35)}
+.menu-item.hand .brush-sub{margin-top:3px;font-size:.8em}
+.menu-count{background:#fffdf4;border:1.5px solid #14206b;color:#14213d}
+
+/* 3. Limpeza: adesivos menores/discretos, margens consistentes, ícones uniformes */
+.sticker{width:46px;height:46px;font-size:1.25rem;opacity:.94}
+.page-sticker{font-size:clamp(1.6rem,5vw,2.4rem);padding:4px 8px;opacity:.95}
+.menu-item.hand .doodle{height:44px;display:flex;align-items:center;justify-content:center;margin-top:5px}
+.menu-item.hand .doodle svg{width:54px;max-height:44px}
+.cat-grid{margin-top:16px}
+.detail{padding-top:18px}
+.text-grid{margin-top:14px}
+
+/* 4. Botões principais maiores, sempre no mesmo canto */
+.add-btn{min-height:48px;padding:10px 22px;font-size:1.05rem}
+.save-btn{min-height:54px;font-size:1.25rem;padding:13px 32px}
+.cancel-btn{min-height:50px}
+.f-actions{justify-content:space-between;align-items:center}
+.f-actions .save-btn{order:2;margin-left:auto}
+.player.slim{padding:12px 16px}
+.player-row{gap:8px}
+.player-row button{width:48px;height:48px;flex:none}
+.player-row .play-btn{width:56px;height:56px}
+.player-row .play-btn .ic{width:25px;height:25px}
+.player-title{font-size:1rem}
+.player.slim .progress{height:8px}
+
+@media(max-width:900px){
+  .page{padding:24px 38px 44px 52px}
+  .menu-item.hand .doodle{height:38px}
+  .menu-item.hand .doodle svg{width:46px;max-height:38px}
+}
+@media(max-width:560px){
+  .page{padding:20px 44px 40px 42px}
+  .cover{padding:36px 22px 34px 46px}
+  .meaning{font-size:1.3rem;line-height:1.62}
+  .sentence{font-size:1.14rem;line-height:1.75}
+  .study-text{font-size:1.18rem;line-height:1.9}
+  .dict-sec p{font-size:1.06rem;line-height:1.72}
+  .tabs{right:0;top:72px;gap:5px}
+  .tabs button{opacity:.62;font-size:.6rem;padding:9px 3px;min-width:28px;max-width:32px}
+  .tabs button.sel{opacity:1;transform:translateX(7px) scale(1.1);font-size:.68rem;padding:13px 4px}
+  .cat-head h1{font-size:1.38rem;overflow-wrap:anywhere}
+  .back{min-height:46px;padding:9px 16px}
+  .lang-back{left:42px;top:16px}
+  .menu-item.hand .brush,.menu-item.hand .brush-sub{padding:2px 8px;border-width:1.5px}
+  .menu-item.hand .doodle{height:32px}
+  .menu-item.hand .doodle svg{width:38px;max-height:32px}
+  .player.slim{padding:10px 12px}
+  .player-row{gap:4px}
+  .player-row button{width:44px;height:44px}
+  .player-row .play-btn{width:52px;height:52px}
+  .player-title{font-size:.92rem}
+  .f-actions{gap:10px}
+  .f-actions .save-btn{flex:1.4;justify-content:center}
+  .f-actions .cancel-btn{flex:1}
+  .add-btn{min-height:46px;padding:9px 18px}
+}
+@media(max-width:380px){
+  .page{padding-left:38px;padding-right:42px}
+  .cat-head h1{font-size:1.24rem}
+  .meaning{font-size:1.22rem}
+  .study-text{font-size:1.12rem;line-height:1.85}
+  .tabs button.sel{transform:translateX(5px) scale(1.06)}
+  .player-time{display:none}
+  .player-title{font-size:.88rem}
+  .menu-item.hand .doodle svg{width:34px}
+}
+
+/* v5.2.0 ajustes da conferência visual */
+.stickers{z-index:3}
+.sticker.s1{left:6%;top:5%}
+.sticker.s2{right:6%;top:5%}
+.menu-item.hand{width:max-content}
+.menu-item.hand .brush,.menu-item.hand .brush-sub{white-space:nowrap;text-align:center}
+.menu-item.hand .ransom{flex-wrap:nowrap}
+.detail:only-child{grid-column:1/-1;border-left:none;padding-left:0}
+.detail .empty{max-width:34rem}
+@media(max-width:560px){
+  .ransom-menu,.ransom-menu-sub{font-size:.6em}
+  .player-row{flex-wrap:wrap}
+  .player-title{order:-1;flex:1 1 100%;margin-bottom:2px}
+  .player-sep{display:none}
+}

@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '5.1.3';
+const APP_VERSION = '5.2.0';
 const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
 function getCoverStyle() {
   try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
@@ -639,7 +639,7 @@ function showHome(choosing = false) {
     <div class="book">${spiral()}
       <section class="cover themed${paisagem ? ' landscape' : ''}" id="cover"
         style="background:${bg};--cover-ink:${cv.ink};--cover-accent:${cv.accent}">
-        <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span><span class="sticker s3">✎</span><span class="sticker s4">あ</span></div>${paisagem ? sceneSVG(cv) : `<svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>`}
+        <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span></div>${paisagem ? sceneSVG(cv) : `<svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>`}
         <div class="cover-inner">
           <div class="cover-kicker">${paisagem ? 'Paisagem do dia' : 'Caderno de estudos'}</div>
           <div class="cover-label"><h1>${ransom('My Lexico', 'ransom-cover')}</h1>
@@ -752,9 +752,7 @@ function showMenu() {
         <div class="hand-head"><span class="hand-lang">${esc(L.label)}</span>
         <span class="hand-date">Data: ${dateStr} ☆</span></div>
         <span class="page-sticker rocket" aria-hidden="true">🚀</span>
-        <span class="page-sticker dino" aria-hidden="true">🦖</span>
         <span class="page-sticker soccer" aria-hidden="true">⚽</span>
-        <span class="page-sticker bolt" aria-hidden="true">⚡</span>
         <svg class="hand-arrows" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs><marker id="ah0" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#1c2f7a" stroke-width="1.2"/></marker>
           <marker id="ah1" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#e06c1f" stroke-width="1.2"/></marker></defs>

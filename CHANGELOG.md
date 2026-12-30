@@ -3,6 +3,27 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v5.2.0 — 2026-12-30
+
+Melhorias de layout aprovadas pelo Berg, aplicadas na web e no APK
+(identidade de caderno mantida, sem mudar dados nem funções):
+
+- **Leitura**: corpo do texto maior e com mais respiro entre linhas
+  em definição, significado, exemplo e texto estudado; tinta mais
+  escura e pauta mais suave, contraste mais forte sobre o papel.
+- **Navegação**: aba lateral selecionada maior, mais puxada pra fora
+  e com cor cheia, as outras recuadas e dessaturadas; botão voltar
+  sempre no mesmo lugar, com área de toque de 48px; nomes das
+  categorias no menu da bolinha com etiqueta de papel atrás do
+  recorte, sempre legíveis sem depender só do ícone.
+- **Limpeza**: adesivos reduzidos a 2 por tela (capa e menu), menores
+  e nos cantos, sem cobrir texto nem botão; margens consistentes
+  entre as telas; ícones das categorias com o mesmo tamanho e peso.
+- **Celular/tablet**: título de categoria, abas laterais e player
+  inferior sem apertar em telas de até 560px e 380px, tablet até
+  900px e desktop conferidos; botões principais (Salvar, tocar
+  áudio, adicionar) maiores e sempre no mesmo canto.
+
 ## v5.1.3 — 2026-12-27
 
 - **Responsivo por tamanho de tela** (celular/tablet/desktop, web e
