@@ -1,6 +1,6 @@
-# My Lexico — Léxico
+# My Lexico — Dicionário pessoal
 
-Um dicionário pessoal, um caderno de estudos de inglês e japonês: palavras,
+Um dicionário pessoal de estudos de inglês e japonês: palavras,
 collocations, chunks, phrasal verbs, idioms e textos com áudio — tudo que eu
 vou aprendendo, guardado num lugar só. **By Berg.**
 
@@ -16,42 +16,33 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
    os dados das planilhas ficam espelhados em [`data.json`](data.json) — quando
    entrar palavra ou texto novo na planilha, o `data.json` é atualizado junto.
 
-## As telas (v5.0)
+## As telas (v6.0)
 
-Design de caderno feito à mão, caneta pincel na pauta, animações suaves: capa do dia com figurinhas, idioma yin-yang, menu com carimbo e data atual, verbete de dicionário, fluxo letra→palavra→item em Collocations/Chunks/Phrasal/Idioms e player discreto embaixo com grifo no Texto com áudio.
+Visual profissional de papelaria premium: papel quente, verde-floresta e
+latão, serifada nos títulos e no verbete, ícones de linha uniformes.
+Sem recorte de jornal, adesivo ou fonte manuscrita.
 
-- **Primeira tela:** a **capa do caderno** — e ela **muda a cada dia do mês**
-  (v5.0): são **31 capas** estilo cadernos escolares clássicos dos anos 90
-  (geométrico, espaço, corrida xadrez, grafite, surf, dinossauro, futebol,
-  synthwave, skate, mapa-múndi, camuflagem, pixel game, ondas japonesas,
-  vulcão, pirata, circuitos tech, eclipse…), uma para cada dia — dia 1 =
-  capa 1, …, dia 31 = capa 31. Ao abrir, o site carrega a capa do dia atual
-  (data do aparelho), com selinho "capa do dia N" e setinhas **‹ ›** para
-  folhear as outras (recarregar volta para a de hoje). As capas são
-  desenhadas em CSS/SVG no próprio código, sem imagens externas; todas
-  mantêm espiral, **My Lexico** em destaque, "By Berg" e a explicação do
-  dicionário pessoal.
-- Clicou em **Abrir o caderno** → a capa vira com animação de passada de folha →
-  escolhe o idioma (**Inglês** ou **Japonês**) → **bolinha preta com setinhas**
-  coloridas para as categorias. A opção sob o dedo/mouse fica destacada com
-  marca-texto e contorno.
-- As páginas internas são folhas pautadas de caderno, com títulos em lettering,
-  destaques de marca-texto e **sticky tabs coloridas** na lateral para trocar
-  de categoria sem voltar ao menu. Toda navegação tem passada de folha.
-- **Tela de categoria:** lista em ordem alfabética (japonês: gojūon) com índice de
-  letrinhas clicável, item selecionado **circulado** no centro, significado em
-  português, frase simples e collocations.
-- **Texto com áudio:** o texto de estudo com as palavras novas grifadas e listadas
-  no cantinho direito; embaixo, o player com título, barra de progresso,
-  play/pausa, avançar e ant./próx. O áudio é a leitura do próprio aparelho
-  (`speechSynthesis`, en-US / ja-JP).
+- **Primeira tela:** capa única refinada, com a contagem de itens de cada
+  idioma e a data do dia. **Abrir o dicionário** leva à escolha de idioma
+  em cartões (**English** / **日本語 · Japonês**).
+- **Menu:** grade de cartões de categoria com ícone e contagem de itens;
+  busca e opções (backup/importar) no cabeçalho.
+- **Categoria:** abas limpas para trocar de categoria, índice por letra,
+  lista de palavras e verbete de dicionário (definição, significado,
+  exemplo, collocations/chunks, estado no Anki). Collocations, Chunks,
+  Phrasal verbs, Idioms e Expressões seguem o fluxo letra → palavra base
+  → expressão inteira.
+- **Texto com áudio:** texto de estudo com as palavras ainda não
+  aprendidas grifadas e listadas ao lado; embaixo, o player com título,
+  barra de progresso, play/pausa, avançar e anterior/próximo. O áudio é a
+  leitura do próprio aparelho (`speechSynthesis`, en-US / ja-JP).
 
 ## Inserir informações manualmente (v4.0)
 
 Dá para escrever direto no site, sem mexer na planilha:
 
 - **Adicionar:** botão **+ Adicionar** no topo de qualquer categoria e
-  **+ Novo texto** em Texto com áudio. O formulário é uma folha pautada com
+  **+ Novo texto** em Texto com áudio. O formulário tem
   os mesmos campos da planilha (palavra/item, significado PT, frase,
   collocations no inglês, leitura no Kanji, significado da frase no japonês,
   "Está no Anki"). Item repetido na mesma categoria é recusado, e a ordem
@@ -113,4 +104,4 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v5.2.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v6.0.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.

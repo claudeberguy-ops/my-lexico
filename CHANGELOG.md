@@ -3,6 +3,29 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v6.0.0 — 2026-12-30
+
+Redesign completo para visual profissional (pedido do Berg: "pode mudar
+todo o layout"; a versão anterior estava parecendo amadora). Web e APK
+juntos, dados e funções intactos — a base de cada aparelho é preservada.
+
+- **Saiu**: letras de recorte de jornal, adesivos, doodles, espiral,
+  yin-yang, bolinha com setas, sticky tabs coloridas, 31 capas escolares,
+  fontes manuscritas e emojis como ícone.
+- **Entrou**: sistema visual fechado de papelaria premium — papel quente,
+  verde-floresta como cor principal, latão contido, azul-ardósia (inglês)
+  e bordô (japonês) só como apoio; serifada nos títulos e no verbete,
+  sans no restante; ícones de linha uniformes; grade única de margens,
+  respiros, raios e sombras.
+- **Capa única refinada** com contagem de itens por idioma e data;
+  escolha de idioma em cartões; menu de categorias em grade de cartões
+  com contagem; navegação entre categorias em abas limpas roláveis.
+- **Texto com áudio**: leitura serifada, grifo contido nas palavras não
+  aprendidas, player verde-floresta com progresso em latão.
+- Formulários, busca, opções, modais, toasts e estados vazios no mesmo
+  sistema. Responsivo celular/tablet/desktop, toque de 44px ou mais.
+- Ícone do app Android redesenhado no mesmo sistema (verde/latão).
+
 ## v5.2.0 — 2026-12-30
 
 Melhorias de layout aprovadas pelo Berg, aplicadas na web e no APK

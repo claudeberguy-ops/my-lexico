@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '5.2.0';
+const APP_VERSION = '6.0.0';
 const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
 function getCoverStyle() {
   try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
@@ -38,16 +38,9 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* título em letras recortadas de jornal (só títulos): cada letra um recorte
    com fonte/fundo/rotação variados, legível; layout não muda */
+/* v6.0.0: tipografia limpa — sem letras de recorte */
 function ransom(text, cls = '') {
-  const t = String(text ?? '');
-  const letters = [...t].map((ch, i) => {
-    if (ch === ' ') return '<span class="rl-sp" aria-hidden="true"></span>';
-    const seed = (ch.codePointAt(0) * 7 + i * 13) % 12;
-    const rot = ((seed % 5) - 2) * 1.6;
-    const size = 0.92 + (seed % 3) * 0.07;
-    return `<span class="rl rl-${seed % 6}" aria-hidden="true" style="--r:${rot}deg;--s:${size}em">${esc(ch)}</span>`;
-  }).join('');
-  return `<span class="ransom ${cls}" role="text" aria-label="${esc(t)}">${letters}</span>`;
+  return `<span class="plain-title ${cls}">${esc(String(text ?? '').trim())}</span>`;
 }
 /* confirmação própria em papel pautado (sem confirm() nativo) + desfazer */
 function confirmDialog(message, okLabel = 'Apagar') {
@@ -324,14 +317,7 @@ function dataTools() {
     <button class="options-btn" id="options-btn" aria-label="Opções do app"
       aria-haspopup="true" aria-expanded="false" title="Opções">${ICON.gear}</button>
     <div class="options-panel" id="options-panel" role="menu" aria-label="Opções do app" hidden>
-      <p class="options-title">${ransom('Opções', 'ransom-sm')}</p>
-      <p class="options-label">Papel de parede da capa</p>
-      <div class="cover-style-row" role="group" aria-label="Papel de parede da capa">
-        <button id="cover-style-caderno" aria-pressed="${getCoverStyle() === 'caderno'}"
-          class="${getCoverStyle() === 'caderno' ? 'sel' : ''}">📓 Caderno</button>
-        <button id="cover-style-paisagem" aria-pressed="${getCoverStyle() === 'paisagem'}"
-          class="${getCoverStyle() === 'paisagem' ? 'sel' : ''}">🏞 Paisagem</button>
-      </div>
+      <p class="options-title">Opções</p>
       <p class="options-label">Backup — baixar uma cópia</p>
       <button role="menuitem" id="dt-export">${ICON.download} Exportar data.json</button>
       <span class="options-hint">Baixa a base deste aparelho. Não apaga nada.</span>
@@ -339,12 +325,12 @@ function dataTools() {
       <span class="options-hint">Baixa cartões pra importar no Anki. Não apaga nada.</span>
       <p class="options-label">Importar — entra na base deste aparelho</p>
       <button role="menuitem" id="dt-import">${ICON.upload} Importar data.json</button>
-      <span class="options-hint warn">⚠ Substitui toda a base atual (não mescla). Exporta um backup antes.</span>
+      <span class="options-hint warn">Substitui toda a base atual (não mescla). Exporta um backup antes.</span>
       <button role="menuitem" id="dt-anki-import">${ICON.upload} Importar Anki (.apkg)</button>
       <span class="options-hint">Mescla os cartões nas categorias, sem apagar o que já tem.</span>
       <p class="options-label danger-label">Zona de perigo</p>
       <button role="menuitem" id="dt-restore" class="danger-btn">${ICON.restore} Restaurar original</button>
-      <span class="options-hint warn">⚠ Apaga as inserções manuais deste aparelho e volta ao data.json publicado.</span>
+      <span class="options-hint warn">Apaga as inserções manuais deste aparelho e volta ao data.json publicado.</span>
       <input type="file" id="dt-file" accept="application/json,.json" hidden>
       <input type="file" id="dt-anki-file" accept=".apkg,.colpkg,application/octet-stream" hidden>
       <span class="dt-msg" id="dt-msg" role="status"></span>
@@ -420,20 +406,20 @@ const ICON = {
   download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 20h15"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 20h15"/></svg>',
   restore: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9a8 8 0 1 1-.6 5"/><path d="M4 4v5h5"/></svg>',
-  gear: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.6 2.4h2.8l.5 2.9c.7.25 1.35.6 1.95 1.05l2.75-1.15 2 2-1.15 2.75c.45.6.8 1.25 1.05 1.95l2.9.5v2.8l-2.9.5c-.25.7-.6 1.35-1.05 1.95l1.15 2.75-2 2-2.75-1.15c-.6.45-1.25.8-1.95 1.05l-.5 2.9h-2.8l-.5-2.9c-.7-.25-1.35-.6-1.95-1.05l-2.75 1.15-2-2 1.15-2.75c-.45-.6-.8-1.25-1.05-1.95l-2.9-.5v-2.8l2.9-.5c.25-.7.6-1.35 1.05-1.95L3.4 7.2l2-2 2.75 1.15c.6-.45 1.25-.8 1.95-1.05zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>',
+  gear: '<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1\"/><circle cx=\"15\" cy=\"7\" r=\"2.2\"/><circle cx=\"9\" cy=\"12\" r=\"2.2\"/><circle cx=\"17\" cy=\"17\" r=\"2.2\"/></svg>',
   search: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg>',
   save: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></svg>',
-  pencil: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path class="acc" d="M5.2 18.6 6.4 14 15.8 4.7a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9.9 17.6z"/><path d="M14.6 6l3.4 3.4M4 20.4c3.8.6 8.4.4 12.6-.8" class="acc-line"/></svg>',
-  cards: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="6" width="13" height="14" rx="1.6" transform="rotate(-5 10 13)"/><path d="M7 3.6h11.5a1.6 1.6 0 0 1 1.6 1.6v11"/><path class="acc-line" d="m6.8 13.4 2.6 2.6 4.8-5.6"/></svg>',
-  marker: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path class="acc" d="M13.8 3.8l6.4 6.4-8.6 8.6H5.2v-6.4z"/><path d="M11.6 6l6.4 6.4M3.6 20.6c4.6.7 9.8.5 14.6-.7" class="acc-line"/></svg>',
-  bookPlus: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2C10 4.6 6.8 4.2 3.8 4.8v13.4c3-.6 6.2-.2 8.2 1.4 2-1.6 5.2-2 8.2-1.4V4.8c-3-.6-6.2-.2-8.2 1.4z"/><path d="M12 6.2v13.4"/><path class="acc-line" d="M17.8 1.8v4.4M15.6 4h4.4"/></svg>',
-  eye: '<svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12S6 5.4 12 5.4 21.2 12 21.2 12 18 18.6 12 18.6 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3.4"/><circle class="acc" cx="12" cy="12" r="1.3"/></svg>',
+  pencil: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>',
+  cards: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/></svg>',
+  marker: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5l6 6L11 19H5v-6z"/><path d="M11.5 6.5l6 6M4 21h16"/></svg>',
+  bookPlus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.6-5-2-8-1.4v13.8c3-.6 6-.2 8 1.4 2-1.6 5-2 8-1.4V4.6c-3-.6-6-.2-8 1.4z"/><path d="M12 6v13.8M17 8v4M15 10h4"/></svg>',
+  eye: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>',
   prevTrack: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5.5v13L9.5 12z"/></svg>',
   nextTrack: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5v13L14.5 12z"/><rect x="17" y="5" width="3" height="14" rx="1"/></svg>'
 };
 const TAB_COLORS = ['#1f5fa8', '#e06c1f', '#1e7d4f', '#c0392b', '#0f766e', '#5b3a8e'];
 
-function spiral() { return '<div class="spiral" aria-hidden="true"></div>'; }
+function spiral() { return ''; } /* v6: sem espiral */
 
 /* sticky tabs coloridas de navegação entre as categorias */
 function tabsNav(activeId) {
@@ -441,7 +427,7 @@ function tabsNav(activeId) {
   return `<nav class="tabs" aria-label="Categorias">${cats.map((c, i) =>
     `<button data-tab="${esc(c.id)}" class="${c.id === activeId ? 'sel' : ''}" ${c.id === activeId ? 'aria-current="page"' : ''}
        title="${esc(c.title)}${c.id === activeId ? ' (categoria atual)' : ''}"
-       style="background:${TAB_COLORS[i % TAB_COLORS.length]}">${esc(c.title)}</button>`).join('')}</nav>`;
+>${esc(c.title)}</button>`).join('')}</nav>`;
 }
 function bindTabs() {
   app.querySelectorAll('[data-tab]').forEach(b =>
@@ -624,100 +610,91 @@ function sceneSVG(cv) {
 }
 let coverDay = new Date().getDate();   // capa de hoje; setinhas só folheiam (recarregar volta pra hoje)
 
-/* ---------- primeira tela: capa do caderno ---------- */
+/* ---------- primeira tela: capa premium ---------- */
+function langTotals() {
+  const total = L => (L.categories || []).reduce((a, c) =>
+    a + (c.type === 'texts' ? (L.texts || []).length : (c.items || []).length), 0);
+  return { en: total(DATA.languages.en), ja: total(DATA.languages.ja) };
+}
 function showHome(choosing = false) {
   stopAudio(); lang = null;
+  const totals = langTotals();
   if (!choosing) {
-    const today = new Date().getDate();
-    const paisagem = getCoverStyle() === 'paisagem';
-    const cv = paisagem ? landscapeForDay(coverDay) : coverForDay(coverDay);
-    const isToday = coverDay === today;
-    const bg = paisagem
-      ? `linear-gradient(180deg, ${cv.sky[0]}, ${cv.sky[1]} 72%)`
-      : `${cv.pat}, ${cv.base}`;
+    const today = new Date();
+    const dateStr = today.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
     app.innerHTML = `
-    <div class="book">${spiral()}
-      <section class="cover themed${paisagem ? ' landscape' : ''}" id="cover"
-        style="background:${bg};--cover-ink:${cv.ink};--cover-accent:${cv.accent}">
-        <div class="stickers" aria-hidden="true"><span class="sticker s1">★</span><span class="sticker s2">⚡</span></div>${paisagem ? sceneSVG(cv) : `<svg class="cover-deco" viewBox="0 0 100 100" aria-hidden="true">${MOTIF[cv.motif]}</svg>`}
-        <div class="cover-inner">
-          <div class="cover-kicker">${paisagem ? 'Paisagem do dia' : 'Caderno de estudos'}</div>
-          <div class="cover-label"><h1>${ransom('My Lexico', 'ransom-cover')}</h1>
-          <div class="sub">${ransom('meu dicionário pessoal', 'ransom-sub')}</div></div>
-          <div class="by">${ransom('By Berg', 'ransom-by')}</div>
-          <p class="about">Inglês e japonês: palavras, collocations, chunks, phrasal verbs,
-          idioms e textos com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
-          <button class="open-btn" id="open">${ICON.book} Abrir o caderno</button>
-          <div class="cover-stripes" aria-hidden="true"><span></span><span></span><span></span></div>
-          <div class="cover-nav">
-            <button id="cover-prev" aria-label="Capa anterior">‹</button>
-            <span class="cover-badge">${isToday ? `${paisagem ? 'paisagem' : 'capa'} do dia ${today}` : `${paisagem ? 'paisagem' : 'capa'} ${coverDay}/31 · hoje é dia ${today}`} · ${esc(cv.name)}</span>
-            <button id="cover-next" aria-label="Próxima capa">›</button>
+    <div class="book">
+      <section class="cover" id="cover">
+        <div class="cover-frame">
+          <p class="cover-kicker">Dicionário pessoal · Inglês e japonês</p>
+          <h1 class="cover-title">My Lexico</h1>
+          <div class="cover-rule" aria-hidden="true"></div>
+          <p class="about">Palavras, collocations, chunks, phrasal verbs, idioms e textos
+          com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
+          <button class="open-btn" id="open">Abrir o dicionário ${ICON.next}</button>
+          <div class="cover-stats">
+            <span><strong>${totals.en}</strong> itens em inglês</span>
+            <span class="cover-dot" aria-hidden="true"></span>
+            <span><strong>${totals.ja}</strong> itens em japonês</span>
           </div>
+          <p class="cover-foot"><span>By Berg</span><span>${dateStr}</span></p>
         </div>
       </section>
     </div>`;
-    document.getElementById('open').addEventListener('click', () => {
-      document.getElementById('cover').classList.add('opening');
-      setTimeout(() => showHome(true), reducedMotion() ? 0 : 660);
-    });
-    document.getElementById('cover-prev').addEventListener('click', () => {
-      coverDay = coverDay === 1 ? 31 : coverDay - 1; showHome();
-    });
-    document.getElementById('cover-next').addEventListener('click', () => {
-      coverDay = coverDay === 31 ? 1 : coverDay + 1; showHome();
-    });
+    document.getElementById('open').addEventListener('click', () => showHome(true));
     return;
   }
   app.innerHTML = `
-    <div class="book">${spiral()}
-      <section class="page flip book-bg">
-        <button class="back lang-back" id="lang-back">${ICON.back} voltar</button>
-        <div class="home yin-wrap">
-          <h1>${ransom('My Lexico')}</h1><div class="by">${ransom('By Berg', 'ransom-by')}</div>
-          <div class="yinyang" role="group" aria-label="Escolher idioma">
-            <svg class="yy-svg" viewBox="0 0 100 100" aria-hidden="true">
-              <path d="M50 2 A48 48 0 0 0 50 98 A24 24 0 0 1 50 50 A24 24 0 0 0 50 2 Z" fill="#1f5fa8"/>
-              <path d="M50 2 A48 48 0 0 1 50 98 A24 24 0 0 1 50 50 A24 24 0 0 0 50 2 Z" fill="#c0392b"/>
-              <circle cx="50" cy="26" r="6" fill="#c0392b"/><circle cx="50" cy="74" r="6" fill="#1f5fa8"/>
-              <circle cx="50" cy="50" r="48" fill="none" stroke="#1d2129" stroke-width="2.5"/>
-            </svg>
-            <button class="yy yy-en" data-lang="en" aria-label="English"><span>${'ENGLISH'.split('').join('<br>')}</span></button>
-            <button class="yy yy-ja" data-lang="ja" aria-label="Japonês"><span>日<br>本<br>語</span></button>
+    <div class="book">
+      <section class="page">
+        <header class="cat-head">
+          <button class="back" id="lang-back">${ICON.back} voltar</button>
+          <span class="head-brand">My Lexico</span>
+          <span class="head-spacer"></span>
+        </header>
+        <div class="lang-home">
+          <h1 class="page-title">Escolher idioma</h1>
+          <p class="page-sub">Cada idioma tem seu próprio dicionário, com categorias e textos.</p>
+          <div class="lang-grid">
+            <button class="lang-card en" data-lang="en">
+              <span class="lang-code">EN</span>
+              <span class="lang-name">English</span>
+              <span class="lang-meta">${plural(totals.en, 'item guardado', 'itens guardados')} · 6 categorias</span>
+              <span class="lang-go">Entrar ${ICON.next}</span>
+            </button>
+            <button class="lang-card ja" data-lang="ja">
+              <span class="lang-code">日本語</span>
+              <span class="lang-name">Japonês</span>
+              <span class="lang-meta">${plural(totals.ja, 'item guardado', 'itens guardados')} · 5 categorias</span>
+              <span class="lang-go">Entrar ${ICON.next}</span>
+            </button>
           </div>
-          <p class="about">Toca num lado pra entrar naquele idioma: <strong>English</strong> (azul) ou <strong>Japonês 日本語</strong> (vermelho).</p>
+          <p class="lang-foot">My Lexico v${APP_VERSION} · By Berg</p>
         </div>
       </section>
     </div>`;
   document.getElementById('lang-back').addEventListener('click', () => showHome());
   app.querySelectorAll('[data-lang]').forEach(b =>
-    b.addEventListener('click', () => {
-      const yy=app.querySelector('.yinyang'); yy.classList.add(b.dataset.lang==='en'?'expand-en':'expand-ja');
-      setTimeout(()=>{ lang = b.dataset.lang; textIndex = 0; showMenu(); }, reducedMotion() ? 0 : 820);
-    }));
+    b.addEventListener('click', () => { lang = b.dataset.lang; textIndex = 0; showMenu(); }));
 }
 
-/* ---------- segunda tela: menu à mão (modelo aprovado) ---------- */
-
-/* ícones nostálgicos das categorias (SVG inline, traço à mão) — só o ícone muda, layout igual */
-const _svg=(inner)=>`<svg viewBox="0 0 56 42" aria-hidden="true" fill="none" stroke="#14206b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-const _cassette=(acc)=>_svg(`<path d="M10 8.5c-4 2-6 6-5.6 11" stroke="${acc}"/><path d="M46 8.5c4 2 6 6 5.6 11" stroke="${acc}"/><rect x="3" y="17" width="6" height="10" rx="3" fill="${acc}"/><rect x="47" y="17" width="6" height="10" rx="3" fill="${acc}"/><rect x="11" y="6" width="34" height="29" rx="3" fill="#fffdf4" transform="rotate(-2 28 21)"/><rect x="16" y="11" width="24" height="11" rx="2" fill="#f6c177"/><circle cx="22" cy="16.5" r="3.4" fill="#fffdf4"/><circle cx="34" cy="16.5" r="3.4" fill="#fffdf4"/><path d="M22 13.5v6M19.5 16.5h5M34 13.5v6M31.5 16.5h5" stroke-width="1.6"/><path d="M17 35l4-7h14l4 7" fill="#dbeafe"/><circle cx="17" cy="31" r="1.4" fill="#14206b"/><circle cx="39" cy="31" r="1.4" fill="#14206b"/>`);
-const _block=(x,y,letter,fill,rot)=>`<g transform="rotate(${rot} ${x+9} ${y+9})"><rect x="${x}" y="${y}" width="18" height="18" rx="2.5" fill="${fill}"/><rect x="${x+2.6}" y="${y+2.6}" width="12.8" height="12.8" rx="1.5" stroke-width="1.5"/><text x="${x+9}" y="${y+14.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#14206b" stroke="none" font-family="'Segoe Print','Bradley Hand',cursive">${letter}</text></g>`;
+/* ícones de linha uniformes das categorias (v6: mesmo traço, peso e tamanho) */
+const _ic = inner => `<svg class="cat-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const CAT_ICON = {
   en: {
-    'texto-com-audio': _cassette('#1c2f7a'),
-    'palavras-soltas': _svg(_block(3,16,'A','#f6c177',-6)+_block(19,6,'B','#a8e6a1',4)+_block(35,16,'C','#f9a8a8',-3)),
-    'collocations': _svg(`<path d="M8 8h27a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H20l-8 7v-7H8a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z" fill="#fffdf4" transform="rotate(-2 22 20)"/><circle cx="14" cy="18" r="2" fill="#e06c1f" stroke="none"/><circle cx="22" cy="18" r="2" fill="#1c2f7a" stroke="none"/><circle cx="30" cy="18" r="2" fill="#e06c1f" stroke="none"/><path d="M34 26h12a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-2v5l-7-5h-3" fill="#f6c177"/>`),
-    'chunks': _svg(`<g fill="#c96f4a"><rect x="5" y="8" width="21" height="9" rx="1.5"/><rect x="28" y="8" width="21" height="9" rx="1.5" fill="#b85c38"/><rect x="5" y="19" width="12" height="9" rx="1.5" fill="#b85c38"/><rect x="19" y="19" width="21" height="9" rx="1.5"/><rect x="42" y="19" width="9" height="9" rx="1.5" fill="#b85c38"/><rect x="5" y="30" width="21" height="9" rx="1.5" fill="#b85c38"/><rect x="28" y="30" width="21" height="9" rx="1.5"/></g><path d="M10 12.5h11M33 23.5h11M10 34.5h11" stroke="#fff3e0" stroke-width="1.6"/>`),
-    'phrasal-verbs': _svg(`<path d="M28 13c-5-4-13-5-20-3v24c7-2 15-1 20 3 5-4 13-5 20-3V10c-7-2-15-1-20 3z" fill="#fffdf4"/><path d="M28 13v24"/><path d="M13 16c4-1 8-.6 11 1M13 22c4-1 8-.6 11 1M32 17c3-1.6 7-2 11-1M32 23c3-1.6 7-2 11-1" stroke-width="1.6" stroke="#8a93a5"/><path d="M38 24c6-1 9-6 9-13" stroke="#e06c1f" stroke-width="3"/><path d="M41 8l6 2-2 6" stroke="#e06c1f" stroke-width="3"/>`),
-    'idioms': _svg(`<path d="M28 4a13 13 0 0 1 7.6 23.6c-1.8 1.4-2.6 3-2.8 5.4H23.2c-.2-2.4-1-4-2.8-5.4A13 13 0 0 1 28 4z" fill="#ffe58a"/><path d="M23 22l3-8 3 6 3-6 2 8" stroke="#e06c1f" stroke-width="2"/><path d="M23.5 37h9M24.5 41h7" stroke-width="3"/><path d="M10 10l-3-3M46 10l3-3M28 1V-1" stroke="#e06c1f"/>`)
+    'texto-com-audio': _ic('<path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.4" height="7" rx="2"/><rect x="16.6" y="14" width="4.4" height="7" rx="2"/>'),
+    'palavras-soltas': _ic('<path d="M5 20L12 4l7 16M7.8 14h8.4"/>'),
+    'collocations': _ic('<path d="M8 8h8M8 12h5"/><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/>'),
+    'chunks': _ic('<rect x="3.5" y="5" width="17" height="4.6" rx="1.2"/><rect x="3.5" y="11.7" width="10.5" height="4.6" rx="1.2"/><rect x="3.5" y="18.4" width="14" height="2.6" rx="1.2"/>'),
+    'phrasal-verbs': _ic('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M13 12.5l3.5-3.5M13.8 8.8h2.7v2.7"/>'),
+    'idioms': _ic('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1.1 2.1h-4.8c-.1-.9-.4-1.6-1.1-2.1A6 6 0 0 1 12 3z"/>')
   },
   ja: {
-    'texto-com-audio': _cassette('#b03a2e'),
-    'hiragana': _svg(_block(19,10,'あ','#f9c6d3',-4)),
-    'katakana': _svg(_block(19,10,'ア','#a9d6f5',4)),
-    'kanji': _svg(`<g transform="rotate(-5 28 21)"><rect x="15" y="4" width="26" height="34" rx="4" fill="#c0392b"/><rect x="18.5" y="7.5" width="19" height="27" rx="2.5" stroke="#fff3e0" stroke-width="1.6"/><text x="28" y="30" text-anchor="middle" font-size="21" font-weight="800" fill="#fff8ee" stroke="none">漢</text></g>`),
-    'expressoes': _svg(`<path d="M6 9c8 3 36 3 44 0l-3 6H9z" fill="#c0392b"/><path d="M11 15h34" stroke="#c0392b" stroke-width="3.4"/><path d="M16 15v23M40 15v23" stroke="#c0392b" stroke-width="4"/><path d="M16 26h24" stroke="#c0392b" stroke-width="3"/><path d="M36 30h11a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-1v4l-6-4h-4" fill="#fffdf4"/>`)
+    'texto-com-audio': _ic('<path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.4" height="7" rx="2"/><rect x="16.6" y="14" width="4.4" height="7" rx="2"/>'),
+    'hiragana': _ic('<path d="M7 4v16M4.5 8.5h6M14 5c3.5 1 5.5 3.4 5.5 6.4 0 3.6-2.8 6-6.3 6-2.6 0-4.4-1.5-4.4-3.6 0-2.5 2.4-4.1 5.4-3.8"/>'),
+    'katakana': _ic('<path d="M5 5h13M12.5 5v14M5.5 12.5c3 .8 5.8 2.8 7 5.5"/>'),
+    'kanji': _ic('<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8.5h7M12 6v5M9 20.5c1.8-2.6 4.2-2.6 6 0M8.8 13.5h6.4"/>'),
+    'expressoes': _ic('<path d="M8 8h8M8 12h5"/><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/>')
   }
 };
 
@@ -725,55 +702,46 @@ function showMenu() {
   stopAudio();
   const L = DATA.languages[lang];
   const cats = L.categories;
-  const POS = [[23,27],[77,29],[17,52],[83,52],[24,76],[76,76]];
-  const DOODLE = CAT_ICON[lang] || CAT_ICON.en;
-  const items = cats.map((c,i)=>{
-    const [x,y]=POS[i%POS.length];
-    const words=c.title.split(' ');
-    const label=words.length>1?`<span class="brush">${ransom(words[0],'ransom-menu')}</span><span class="brush-sub">${ransom(words.slice(1).join(' '),'ransom-menu-sub')}</span>`:`<span class="brush">${ransom(words[0],'ransom-menu')}</span>`;
+  const icons = CAT_ICON[lang] || CAT_ICON.en;
+  const d = new Date();
+  const dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+  const items = cats.map(c => {
     const n = c.type === 'texts' ? (L.texts || []).length : (c.items || []).length;
     const countLabel = c.type === 'texts' ? plural(n, 'texto', 'textos') : plural(n, 'item', 'itens');
-    return `<button class="menu-item hand ${x<50?'left':'right'}" data-cat="${esc(c.id)}" aria-label="${esc(c.title)}, ${countLabel}" style="left:${x}%;top:${y}%;animation-delay:${i*45}ms">${label}<span class="doodle" aria-hidden="true">${DOODLE[c.id]||'★'}</span><span class="menu-count">${countLabel}</span></button>`;
+    return `<button class="menu-card" data-cat="${esc(c.id)}" aria-label="${esc(c.title)}, ${countLabel}">
+      <span class="menu-card-ic">${icons[c.id] || ''}</span>
+      <span class="menu-card-txt"><span class="menu-card-title">${esc(c.title)}</span>
+      <span class="menu-count">${countLabel}</span></span>
+      <span class="menu-card-go">${ICON.next}</span>
+    </button>`;
   }).join('');
-  const arrows = cats.map((c,i)=>{
-    const [x,y]=POS[i%POS.length];
-    const sx=50+(x-50)*.42, sy=52+(y-52)*.42;
-    const mx=(sx+x)/2+(y<52?-4:4), my=(sy+y)/2+(x<50?-5:5);
-    const col=i%2?'#e06c1f':'#1c2f7a';
-    return `<path d="M ${sx} ${sy} Q ${mx} ${my} ${x+(x<50?7:-7)} ${y}" fill="none" stroke="${col}" stroke-width=".9" stroke-linecap="round" marker-end="url(#ah${i%2})"/>`;
-  }).join('');
-  const d=new Date();
-  const dateStr=d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
-  app.innerHTML=`
-    <div class="book">${spiral()}
-    <section class="page flip hand-menu-page">
-      <button class="back" id="back">${ICON.back} voltar</button> ${searchBtn()}
-      <div class="menu hand-menu">
-        <div class="hand-head"><span class="hand-lang">${esc(L.label)}</span>
-        <span class="hand-date">Data: ${dateStr} ☆</span></div>
-        <span class="page-sticker rocket" aria-hidden="true">🚀</span>
-        <span class="page-sticker soccer" aria-hidden="true">⚽</span>
-        <svg class="hand-arrows" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <defs><marker id="ah0" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#1c2f7a" stroke-width="1.2"/></marker>
-          <marker id="ah1" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#e06c1f" stroke-width="1.2"/></marker></defs>
-          ${arrows}</svg>
-        <div class="dot stamp hand-center" aria-hidden="true"><span class="hc-lang">${lang==='en'?'English':'日本語'}</span><span class="hc-menu">MENU</span><span class="hc-star">★</span></div>
-        <nav class="menu-list" aria-label="Categorias">${items}</nav>
-        <div class="hand-foot"><span>meu plano de estudos</span><span>estudar um pouquinho todo dia!</span></div>
+  app.innerHTML = `
+    <div class="book">
+    <section class="page menu-page">
+      <header class="cat-head">
+        <button class="back" id="back">${ICON.back} idiomas</button>
+        <span class="head-brand">My Lexico</span>
+        ${searchBtn()}
+      </header>
+      <div class="menu-head">
+        <p class="menu-kicker">${esc(L.label)} · ${dateStr}</p>
+        <h1 class="page-title">${lang === 'en' ? 'English' : '日本語 · Japonês'}</h1>
+        <p class="page-sub">Escolhe uma categoria para estudar ou revisar.</p>
       </div>
+      <nav class="menu-grid" aria-label="Categorias">${items}</nav>
       ${dataTools()}
     </section></div>`;
-  document.getElementById('back').addEventListener('click',()=>showHome(true)); bindSearch();
+  document.getElementById('back').addEventListener('click', () => showHome(true)); bindSearch();
   bindDataTools(showMenu);
-  app.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>{
-    const cat=cats.find(c=>c.id===b.dataset.cat);
-    cat.type==='texts'?showTextList():showCategory(cat);
+  app.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
+    const cat = cats.find(c => c.id === b.dataset.cat);
+    cat.type === 'texts' ? showTextList() : showCategory(cat);
   }));
 }
 
 /* ---------- busca em tudo (categorias + textos do idioma) ---------- */
 function searchBtn() {
-  return `<button class="back search-open" id="search-open" title="Buscar no caderno">${ICON.search} buscar</button>`;
+  return `<button class="back search-open" id="search-open" title="Buscar no dicionário">${ICON.search} Buscar</button>`;
 }
 function bindSearch() {
   document.getElementById('search-open')?.addEventListener('click', () => showSearch());
@@ -814,7 +782,7 @@ function showSearch(query = '') {
     <div class="search-row">
       <input class="global-search" id="global-search" type="search" autocomplete="off"
         placeholder="palavra, significado, texto…" value="${esc(query)}"
-        aria-label="Buscar no caderno">
+        aria-label="Buscar no dicionário">
       ${query ? '<button class="back" id="search-clear">limpar ✕</button>' : ''}
     </div>
     ${q ? `<p class="search-count" role="status">${hits.length
@@ -825,7 +793,7 @@ function showSearch(query = '') {
         <strong>${esc(h.text ? h.text.title : h.item.term)}</strong>
         <span>${h.text ? 'Texto com áudio' : esc(h.cat.title)} · achou em <em>${esc(h.label)}</em>: ${esc(h.snippet)}</span>
       </button></li>`).join('')}</ul>`
-      : `<p class="empty">Nada com “${esc(query.trim())}” no caderno ainda. Quer guardar?</p>
+      : `<p class="empty">Nada com “${esc(query.trim())}” no dicionário ainda. Quer guardar?</p>
          <div class="item-tools">
            <button id="search-add-word">${ICON.plus} Adicionar como palavra</button>
            <button id="search-add-text">${ICON.plus} Novo texto</button>
@@ -920,7 +888,7 @@ function showCategory(cat, letter = null, selected = null) {
       <ul class="word-list">
         ${visible.length ? '' : '<li class="empty-note">Nada com essa letra ainda.</li>'}
         ${visible.map(i => `<li><button data-term="${esc(i.term)}" ${current && i.term === current.term ? 'aria-current="true"' : ''}
-          class="${current && i.term === current.term ? 'sel' : ''}">${current && i.term === current.term ? '▸ ' : ''}${esc(i.term)}</button></li>`).join('')}
+          class="${current && i.term === current.term ? 'sel' : ''}">${esc(i.term)}</button></li>`).join('')}
       </ul>` : ''}
       <article class="detail">
         ${current ? `
@@ -1076,7 +1044,7 @@ function showTextList() {
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
     <p class="text-list-hint">Textos já estudados — toca no título pra abrir.
-      Grifa com o marcador quando já tiver estudado.</p>
+      Marca como estudado quando terminar de revisar.</p>
     ${texts.length ? `<ul class="text-list">${texts.map((t, i) => `
       <li class="text-row ${t.studied ? 'studied' : ''}">
         <button class="text-open" data-open="${i}">
@@ -1085,10 +1053,10 @@ function showTextList() {
         </button>
         <button class="studied-toggle" data-studied="${i}" aria-pressed="${!!t.studied}"
           title="${t.studied ? 'Estudado — tocar pra desmarcar' : 'Marcar como estudado'}">
-          ${t.studied ? '🖍 estudado ✓' : '🖍 grifar: estudado?'}</button>
+          ${t.studied ? 'Estudado ✓' : 'Marcar estudado'}</button>
       </li>`).join('')}</ul>`
     : `<p class="empty">Ainda não tem texto aqui. Toca em <strong>Novo texto</strong> para
-       escrever um texto de estudo direto no caderno.</p>`}
+       escrever um texto de estudo.</p>`}
     </section>
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
@@ -1127,7 +1095,7 @@ function showText() {
         <h3>Palavras que eu não sabia</h3>
         ${unknown.length ? `<ul>${unknown.map(w =>
           `<li>${esc(w)} <button class="learn-btn" data-learn="${esc(w)}" title="Já aprendi — sai do grifo">✓ já aprendi</button></li>`).join('')}</ul>`
-          : '<p class="empty">Nenhuma — já aprendeu todas. 🎉</p>'}
+          : '<p class="empty">Nenhuma — já aprendeu todas.</p>'}
         ${learnedWords.length ? `<p class="learned-words">já aprendidas (sem grifo): ${learnedWords.map(esc).join(', ')}</p>` : ''}
       </aside>
     </div>
@@ -1146,10 +1114,10 @@ function showText() {
       </div>
       <div class="foot-pop" id="mark-pop" hidden>
         <span class="sel-label">seleciona no texto:</span>
-        <button id="sel-unknown">✎ não sei</button>
-        <button id="sel-known">✓ já sabia</button>
-        <button id="mark-btn">grifar seleção</button>
-        <button id="studied-btn" aria-pressed="${!!t.studied}">${t.studied ? '🖍 estudado ✓' : '🖍 grifar: já estudei'}</button>
+        <button id="sel-unknown">Não sei</button>
+        <button id="sel-known">Já sabia</button>
+        <button id="mark-btn">Destacar seleção</button>
+        <button id="studied-btn" aria-pressed="${!!t.studied}">${t.studied ? 'Estudado ✓' : 'Marcar como estudado'}</button>
       </div>
       <div class="foot-pop" id="dict-pop" hidden>
         <label class="sel-label" for="dict-cat">adicionar selecionado em</label>
@@ -1173,7 +1141,7 @@ function showText() {
         <span class="player-time" id="ptime">00:00 / ${fmtTime(estMsOf(t.text))}</span>
       </div>
       <div class="voice-note" id="voice-note" hidden>
-        <p>🔇 Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
+        <p>Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
         Instala/ativa uma voz ${lang === 'en' ? 'em inglês' : 'em japonês'} nas configurações de
         texto-para-fala do aparelho, ou lê o texto destacado na tela.</p>
         <button id="copy-text" type="button">Copiar o texto</button>
@@ -1444,7 +1412,7 @@ function formShell(title, backLabel, body) {
         ${body}
         <p class="f-error" id="f-error" role="alert" hidden></p>
         <div class="f-actions">
-          <button type="submit" class="save-btn">${ICON.save} Salvar no caderno</button>
+          <button type="submit" class="save-btn">${ICON.save} Salvar</button>
           <button type="button" class="cancel-btn" id="f-cancel">Cancelar</button>
         </div>
       </form>
