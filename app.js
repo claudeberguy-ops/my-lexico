@@ -4,15 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '6.0.0';
-const COVER_STYLE_KEY = 'my-lexico-cover-style'; // 'caderno' (padrão) | 'paisagem'
-function getCoverStyle() {
-  try { return localStorage.getItem(COVER_STYLE_KEY) === 'paisagem' ? 'paisagem' : 'caderno'; }
-  catch { return 'caderno'; }
-}
-function setCoverStyle(style) {
-  try { localStorage.setItem(COVER_STYLE_KEY, style === 'paisagem' ? 'paisagem' : 'caderno'); } catch { /* ok */ }
-}
+const APP_VERSION = '7.0.0';
 let textIndex = 0;
 let player = null;        // estado do player de áudio
 
@@ -38,7 +30,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* título em letras recortadas de jornal (só títulos): cada letra um recorte
    com fonte/fundo/rotação variados, legível; layout não muda */
-/* v6.0.0: tipografia limpa — sem letras de recorte */
+/* v7.0.0: tipografia editorial limpa — sem letras de recorte */
 function ransom(text, cls = '') {
   return `<span class="plain-title ${cls}">${esc(String(text ?? '').trim())}</span>`;
 }
@@ -351,18 +343,6 @@ function bindDataTools(rerender) {
   document.onclick = close;
   panel?.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
   const msg = document.getElementById('dt-msg');
-  const styleBtns = { caderno: document.getElementById('cover-style-caderno'),
-                      paisagem: document.getElementById('cover-style-paisagem') };
-  for (const [style, b] of Object.entries(styleBtns)) b?.addEventListener('click', () => {
-    setCoverStyle(style);
-    for (const [s, bb] of Object.entries(styleBtns)) {
-      bb?.classList.toggle('sel', s === style);
-      bb?.setAttribute('aria-pressed', String(s === style));
-    }
-    if (msg) msg.textContent = style === 'paisagem'
-      ? 'Capa em paisagem: 31 paisagens, uma por dia. Vale ao voltar pra capa.'
-      : 'Capa de caderno: 31 capas, uma por dia. Vale ao voltar pra capa.';
-  });
   document.getElementById('dt-export')?.addEventListener('click', () => exportData(msg));
   document.getElementById('dt-anki-export')?.addEventListener('click', () => exportAnki(msg));
   const file = document.getElementById('dt-file');
@@ -417,11 +397,10 @@ const ICON = {
   prevTrack: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5.5v13L9.5 12z"/></svg>',
   nextTrack: '<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5v13L14.5 12z"/><rect x="17" y="5" width="3" height="14" rx="1"/></svg>'
 };
-const TAB_COLORS = ['#1f5fa8', '#e06c1f', '#1e7d4f', '#c0392b', '#0f766e', '#5b3a8e'];
 
-function spiral() { return ''; } /* v6: sem espiral */
+function spiral() { return ''; } /* sem espiral desde a v6 */
 
-/* sticky tabs coloridas de navegação entre as categorias */
+/* abas de texto discretas de navegação entre as categorias */
 function tabsNav(activeId) {
   const cats = DATA.languages[lang].categories;
   return `<nav class="tabs" aria-label="Categorias">${cats.map((c, i) =>
@@ -436,6 +415,23 @@ function bindTabs() {
       cat.type === 'texts' ? showTextList() : showCategory(cat);
     }));
 }
+/* navegação inferior discreta (v7): início, idiomas e busca */
+function bottomNav(active = '') {
+  const item = (id, icon, label) =>
+    `<button data-nav="${id}" class="${active === id ? 'sel' : ''}" ${active === id ? 'aria-current="page"' : ''} aria-label="${label}">${ICON[icon]}<span>${label}</span></button>`;
+  return `<nav class="bottom-nav" aria-label="Navegação principal">
+    ${item('home', 'book', 'Início')}${item('en', 'pen', 'English')}
+    ${item('ja', 'cards', '日本語')}${item('search', 'search', 'Buscar')}
+  </nav>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-nav]');
+  if (!b || !DATA) return;
+  const nav = b.dataset.nav;
+  if (nav === 'home') showHome();
+  else if (nav === 'en' || nav === 'ja') { lang = nav; textIndex = 0; showMenu(); }
+  else if (nav === 'search') { lang ? showSearch() : showHome(true); }
+});
 function setPlayBtn(icon, label) {
   const btn = document.getElementById('play');
   if (btn) { btn.innerHTML = ICON[icon]; btn.title = label; btn.setAttribute('aria-label', label); }
@@ -455,162 +451,7 @@ function stopAudio() {
 let ttsSeq = 0;
 const nativeTts = () => !!(window.AndroidLexico && window.AndroidLexico.speak);
 
-/* ---------- capas do dia (v5.0): 31 capas anos 90 em CSS/SVG ---------- */
-/* padrões desenhados só com gradientes CSS (sem imagens) */
-const PAT = {
-  triangles: (a,b,c) => `conic-gradient(from 45deg at 20% 30%, ${a} 0 25%, transparent 0 50%, ${b} 0 75%, transparent 0), conic-gradient(from 225deg at 80% 70%, ${c} 0 25%, transparent 0 50%, ${a} 0 75%, transparent 0)`,
-  stars: (a,b) => `radial-gradient(circle at 18% 22%, ${b} 0 2px, transparent 3px), radial-gradient(circle at 72% 14%, ${b} 0 1.6px, transparent 2.6px), radial-gradient(circle at 44% 38%, ${a} 0 1.4px, transparent 2.4px), radial-gradient(circle at 86% 52%, ${b} 0 2px, transparent 3px), radial-gradient(circle at 28% 66%, ${a} 0 1.6px, transparent 2.6px), radial-gradient(circle at 62% 84%, ${b} 0 1.8px, transparent 2.8px), radial-gradient(circle at 10% 88%, ${a} 0 1.4px, transparent 2.4px)`,
-  checker: (a,b) => `repeating-conic-gradient(${a} 0% 25%, ${b} 0% 50%) 0 0/56px 56px`,
-  spray: (a,b,c) => `radial-gradient(circle at 15% 80%, ${a}55 0 90px, transparent 130px), radial-gradient(circle at 85% 18%, ${b}55 0 80px, transparent 120px), radial-gradient(circle at 60% 90%, ${c}44 0 70px, transparent 110px)`,
-  waves: (a,b) => `radial-gradient(circle at 50% 120%, transparent 62%, ${a} 63% 68%, transparent 69%), radial-gradient(circle at 10% 115%, transparent 55%, ${b} 56% 61%, transparent 62%), radial-gradient(circle at 90% 118%, transparent 58%, ${a} 59% 64%, transparent 65%)`,
-  dots: (a,b) => `radial-gradient(${a} 3px, transparent 3.6px) 0 0/34px 34px, radial-gradient(${b} 3px, transparent 3.6px) 17px 17px/34px 34px`,
-  grid: (a) => `repeating-linear-gradient(0deg, ${a} 0 1.5px, transparent 1.5px 30px), repeating-linear-gradient(90deg, ${a} 0 1.5px, transparent 1.5px 30px)`,
-  stripes: (a,b,c) => `repeating-linear-gradient(115deg, ${a} 0 26px, ${b} 26px 52px, ${c} 52px 60px, ${b} 60px 86px)`,
-  synth: (a,b) => `repeating-linear-gradient(0deg, transparent 0 34px, ${a}66 34px 36px), repeating-linear-gradient(90deg, transparent 0 34px, ${b}55 34px 36px)`,
-  camo: (a,b,c) => `radial-gradient(ellipse 130px 60px at 20% 30%, ${a} 60%, transparent 61%), radial-gradient(ellipse 110px 70px at 78% 22%, ${b} 60%, transparent 61%), radial-gradient(ellipse 150px 65px at 55% 68%, ${c} 60%, transparent 61%), radial-gradient(ellipse 100px 55px at 12% 85%, ${b} 60%, transparent 61%), radial-gradient(ellipse 120px 60px at 90% 88%, ${a} 60%, transparent 61%)`,
-  pixels: (a,b,c) => `repeating-conic-gradient(${a} 0% 25%, transparent 0% 50%) 0 0/44px 44px, repeating-conic-gradient(transparent 0% 25%, ${b} 0% 50%) 22px 22px/44px 44px, linear-gradient(${c}, ${c})`,
-  seigaiha: (a,b) => `radial-gradient(circle at 50% 100%, transparent 58%, ${a} 59% 66%, transparent 67%), radial-gradient(circle at 0% 100%, transparent 58%, ${b} 59% 66%, transparent 67%), radial-gradient(circle at 100% 100%, transparent 58%, ${b} 59% 66%, transparent 67%)`,
-  rays: (a,b) => `repeating-conic-gradient(from -90deg at 50% 115%, ${a} 0 9deg, ${b} 9deg 18deg)`,
-  diag: (a,b) => `repeating-linear-gradient(45deg, ${a} 0 18px, ${b} 18px 36px)`,
-  circuit: (a,b) => `repeating-linear-gradient(0deg, transparent 0 46px, ${a}55 46px 48px), repeating-linear-gradient(90deg, transparent 0 46px, ${a}55 46px 48px), radial-gradient(circle at 24% 30%, ${b} 0 4px, transparent 5px), radial-gradient(circle at 74% 58%, ${b} 0 4px, transparent 5px), radial-gradient(circle at 46% 82%, ${b} 0 4px, transparent 5px)`,
-};
-/* motivos SVG simples (traço, sem emoji) */
-const MOTIF = {
-  planet: '<circle cx="50" cy="46" r="20"/><ellipse cx="50" cy="50" rx="38" ry="10" transform="rotate(-16 50 50)"/>',
-  bolt: '<path d="M56 6 L26 54 h18 L38 94 L74 40 H54 Z"/>',
-  wave: '<path d="M4 62 Q 26 34 48 56 T 96 50"/><path d="M4 78 Q 26 54 48 72 T 96 68"/>',
-  mountain: '<path d="M4 88 L36 34 L52 58 L66 40 L96 88 Z"/><path d="M30 46 L36 34 L43 46 L38 42 L34 47 Z"/>',
-  ball: '<circle cx="50" cy="50" r="38"/><path d="M50 34 L64 44 L59 60 L41 60 L36 44 Z"/><path d="M50 34 V14 M64 44 L84 36 M59 60 L72 78 M41 60 L28 78 M36 44 L16 36"/>',
-  rocket: '<path d="M50 6 C64 22 66 44 58 62 L42 62 C34 44 36 22 50 6 Z"/><circle cx="50" cy="34" r="8"/><path d="M42 56 L28 76 L42 70 M58 56 L72 76 L58 70 M44 72 Q50 88 56 72"/>',
-  guitar: '<path d="M64 10 L78 24 L52 50"/><circle cx="38" cy="66" r="24"/><circle cx="38" cy="66" r="9"/>',
-  skull: '<path d="M28 44 a22 20 0 1 1 44 0 v14 h-10 v10 h-8 v-8 h-8 v8 h-8 v-10 H28 Z"/><circle cx="40" cy="46" r="5"/><circle cx="60" cy="46" r="5"/>',
-  crown: '<path d="M14 74 L20 34 L38 54 L50 26 L62 54 L80 34 L86 74 Z"/><path d="M14 84 H86"/>',
-  dino: '<path d="M14 82 Q10 52 34 44 L62 30 Q76 22 84 30 L78 40 Q88 48 80 56 L58 58 L56 82 L44 82 L42 64 L30 66 L28 82 Z"/>',
-  skate: '<path d="M8 66 Q50 78 92 62 L92 72 Q50 88 8 76 Z"/><circle cx="30" cy="84" r="6"/><circle cx="70" cy="82" r="6"/>',
-  plane: '<path d="M6 54 L94 22 L62 82 L48 62 Z"/><path d="M48 62 L94 22"/>',
-  train: '<rect x="24" y="18" width="52" height="44" rx="8"/><path d="M24 44 H76 M36 62 L24 84 M64 62 L76 84"/><circle cx="38" cy="54" r="4"/><circle cx="62" cy="54" r="4"/>',
-  pine: '<path d="M50 8 L70 40 H58 L76 66 H24 L42 40 H30 Z"/><path d="M50 66 V88"/>',
-  cactus: '<path d="M46 90 V30 a6 6 0 0 1 12 0 V90 M46 52 H34 a6 6 0 0 1-6-6 V34 M58 62 h12 a6 6 0 0 0 6-6 V44"/>',
-  volcano: '<path d="M14 88 L40 40 H60 L86 88 Z"/><path d="M44 40 Q50 26 44 16 M56 40 Q62 24 54 12"/>',
-  globe: '<circle cx="50" cy="50" r="38"/><ellipse cx="50" cy="50" rx="17" ry="38"/><path d="M12 50 H88 M20 30 H80 M20 70 H80"/>',
-  flag: '<path d="M26 92 V10"/><path d="M26 14 Q50 4 78 14 V40 Q50 30 26 40"/>',
-  sun: '<circle cx="50" cy="50" r="18"/><path d="M50 12 V24 M50 76 V88 M12 50 H24 M76 50 H88 M23 23 L31 31 M69 69 L77 77 M77 23 L69 31 M31 69 L23 77"/>',
-  snow: '<path d="M50 10 V90 M16 30 L84 70 M84 30 L16 70 M50 10 L40 22 M50 10 L60 22 M50 90 L40 78 M50 90 L60 78"/>',
-  bike: '<circle cx="28" cy="68" r="17"/><circle cx="74" cy="68" r="17"/><path d="M28 68 L48 40 H68 L74 68 M48 40 L42 68 M62 32 H74"/>',
-  star: '<path d="M50 8 L61 38 L93 39 L67 59 L76 90 L50 71 L24 90 L33 59 L7 39 L39 38 Z"/>',
-  moon: '<path d="M68 12 A40 40 0 1 0 68 88 A32 32 0 1 1 68 12 Z"/>',
-};
-const FONT = {
-  hand: "'Segoe Print','Bradley Hand','Comic Sans MS',cursive",
-  black: "'Arial Black','Archivo Black',Arial,sans-serif",
-  serif: "Georgia,'Times New Roman',serif",
-  mono: "'Courier New',Courier,monospace",
-  round: "Verdana,Geneva,sans-serif",
-  impact: "Impact,'Arial Narrow Bold',sans-serif",
-};
-/* 31 temas: um por dia do mês (dia 1 = COVERS[0] ... dia 31 = COVERS[30]) */
-const COVERS = [
-  { name:'capa atual', base:'#131a2a', ink:'#eef1f7', accent:'#e06c1f', font:'hand', motif:'star', pat:'linear-gradient(160deg,#1c2740,#131a2a 55%,#0c111e)', dark:true },
-  { name:'geométrico 90s', base:'#0f2a4a', ink:'#ffffff', accent:'#ff7a1a', font:'black', motif:'star', pat:PAT.triangles('#1463a8','#e06c1f','#1e7d4f') },
-  { name:'espaço e planetas', base:'#0a1026', ink:'#eaf0ff', accent:'#ffd23e', font:'round', motif:'planet', pat:PAT.stars('#9fc2ff','#ffffff') },
-  { name:'corrida xadrez', base:'#181818', ink:'#ffffff', accent:'#e02b20', font:'impact', motif:'flag', pat:`linear-gradient(180deg,transparent 62%,rgba(0,0,0,.55)), ${PAT.checker('#f2f2f2','#161616')}` },
-  { name:'grafite urbano', base:'#23272f', ink:'#ffffff', accent:'#37d67a', font:'hand', motif:'bolt', pat:PAT.spray('#37d67a','#ff7a1a','#2ea8ff') },
-  { name:'oceano e surf', base:'#075e75', ink:'#ffffff', accent:'#ffd23e', font:'hand', motif:'wave', pat:PAT.waves('#0aa2c0','#7fd8e8') },
-  { name:'dinossauro', base:'#3a2c18', ink:'#f5e9d0', accent:'#8fbf3f', font:'serif', motif:'dino', pat:PAT.dots('#5a4626','#2c2110') },
-  { name:'futebol', base:'#0d5c2e', ink:'#ffffff', accent:'#ffd23e', font:'black', motif:'ball', pat:PAT.stripes('#0d5c2e','#0a4a24','#ffffff') },
-  { name:'neon synthwave', base:'#160a2e', ink:'#ffffff', accent:'#ff2e88', font:'round', motif:'sun', pat:`radial-gradient(circle at 50% 30%, #ff2e8866 0 90px, transparent 150px), ${PAT.synth('#2ea8ff','#ff2e88')}` },
-  { name:'skate street', base:'#20242c', ink:'#ffffff', accent:'#ff7a1a', font:'black', motif:'skate', pat:PAT.diag('#262c36','#1a1e26') },
-  { name:'mapa-múndi', base:'#d8c49a', ink:'#3a2c18', accent:'#8a5a1e', font:'serif', motif:'globe', pat:PAT.grid('#b89a68') },
-  { name:'raios de tempestade', base:'#101623', ink:'#ffffff', accent:'#ffd23e', font:'impact', motif:'bolt', pat:PAT.stars('#5a6f96','#cfe0ff') },
-  { name:'camuflagem', base:'#44512e', ink:'#ffffff', accent:'#ffd23e', font:'black', motif:'star', pat:PAT.camo('#5a6b3a','#2e3a1e','#6e7d45') },
-  { name:'quadriculado', base:'#eef4fb', ink:'#14406e', accent:'#e02b20', font:'mono', motif:'plane', pat:PAT.grid('#9fc2e8') },
-  { name:'listras colegiais', base:'#1c2740', ink:'#ffffff', accent:'#c9a227', font:'serif', motif:'crown', pat:PAT.stripes('#1c2740','#141d30','#c9a227') },
-  { name:'bolinhas retrô', base:'#f4ead2', ink:'#26303c', accent:'#d1495b', font:'round', motif:'sun', pat:PAT.dots('#d1495b','#2a6cb8') },
-  { name:'montanhas aventura', base:'#16324a', ink:'#ffffff', accent:'#ff7a1a', font:'black', motif:'mountain', pat:PAT.stars('#7fa8c9','#ffffff') },
-  { name:'foguete retrô', base:'#7a1e14', ink:'#fff3e0', accent:'#ffd23e', font:'round', motif:'rocket', pat:PAT.rays('#8f2618','#6b190f') },
-  { name:'guitarra rock', base:'#141414', ink:'#ffffff', accent:'#e02b20', font:'hand', motif:'guitar', pat:PAT.diag('#1c1c1c','#101010') },
-  { name:'pixel game 8-bit', base:'#101a3a', ink:'#ffffff', accent:'#37d67a', font:'mono', motif:'star', pat:PAT.pixels('#1c2c5e','#16224a','#101a3a') },
-  { name:'ondas japonesas', base:'#123a6e', ink:'#ffffff', accent:'#ffd23e', font:'serif', motif:'wave', pat:`${PAT.seigaiha('#2a6cb8','#1d5296')} 0 0/120px 60px` },
-  { name:'deserto faroeste', base:'#c98a3d', ink:'#3a2410', accent:'#7a1e14', font:'serif', motif:'cactus', pat:PAT.rays('#d99c4c','#bd7c30') },
-  { name:'gelo ártico', base:'#cfe8f5', ink:'#14406e', accent:'#2ea8ff', font:'round', motif:'snow', pat:PAT.stars('#ffffff','#8fc8e8') },
-  { name:'vulcão lava', base:'#1a0f0d', ink:'#ffffff', accent:'#ff5a1f', font:'impact', motif:'volcano', pat:PAT.spray('#ff5a1f','#c22e12','#ffd23e') },
-  { name:'floresta de pinheiros', base:'#123524', ink:'#eaf5ec', accent:'#8fbf3f', font:'serif', motif:'pine', pat:PAT.dots('#1a4a32','#0c2a1a') },
-  { name:'trem e ferrovia', base:'#2c3440', ink:'#ffffff', accent:'#ffd23e', font:'mono', motif:'train', pat:PAT.stripes('#2c3440','#232a34','#8a93a5') },
-  { name:'avião nas nuvens', base:'#7db8dd', ink:'#123a5e', accent:'#e02b20', font:'round', motif:'plane', pat:PAT.waves('#a8d4ef','#e8f4fb') },
-  { name:'BMX radical', base:'#f2b705', ink:'#1d2129', accent:'#14406e', font:'black', motif:'bike', pat:PAT.diag('#f2b705','#e0a504') },
-  { name:'pirata caveira', base:'#191410', ink:'#f0e6d2', accent:'#c9a227', font:'serif', motif:'skull', pat:PAT.dots('#2a2118','#120e0a') },
-  { name:'realeza clássica', base:'#3a1440', ink:'#f5e9ff', accent:'#c9a227', font:'serif', motif:'crown', pat:PAT.dots('#4c1d54','#2c0f32') },
-  { name:'circuitos tech', base:'#0a1a1c', ink:'#d8fff4', accent:'#19d3b4', font:'mono', motif:'bolt', pat:PAT.circuit('#19d3b4','#ffd23e') },
-];
-const coverForDay = day => COVERS[(Math.min(Math.max(day, 1), 31)) - 1];
-
-/* ---------- paisagens do dia: 31 cenários em gradiente + SVG (sem imagens) ----------
-   Mesmo layout da capa (etiqueta, botão, figurinhas, setinhas); só troca o
-   papel de parede. Escolha no menu de opções, salva no aparelho. */
-const LANDSCAPES = [
-  { name:'amanhecer na praia', sky:['#2a6cb8','#f7c873'], ground:'#e8d29a', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'sea' },
-  { name:'montanhas azuis', sky:['#7db8dd','#e8f4fb'], ground:'#2c5f7c', accent:'#ff7a1a', ink:'#123a5e', font:'black', scene:'mountains' },
-  { name:'floresta de pinheiros', sky:['#bfe3d8','#eef7ee'], ground:'#14532d', accent:'#ffd23e', ink:'#123524', font:'serif', scene:'forest' },
-  { name:'deserto dourado', sky:['#f2b705','#f7e3b0'], ground:'#c98a3d', accent:'#7a1e14', ink:'#3a2410', font:'serif', scene:'desert' },
-  { name:'lago espelhado', sky:['#5a8fc9','#d8ecf7'], ground:'#2a6cb8', accent:'#ffd23e', ink:'#ffffff', font:'round', scene:'lake' },
-  { name:'pôr do sol no campo', sky:['#7a2e6e','#ff8a3d'], ground:'#3a5c2e', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'field' },
-  { name:'noite estrelada', sky:['#0a1026','#1c2c5e'], ground:'#101a3a', accent:'#ffd23e', ink:'#eaf0ff', font:'round', scene:'night' },
-  { name:'neve no vale', sky:['#a8d4ef','#ffffff'], ground:'#eef6fb', accent:'#2ea8ff', ink:'#14406e', font:'round', scene:'snow' },
-  { name:'cachoeira', sky:['#8fd0c9','#e6f7f2'], ground:'#1e6e5c', accent:'#ffd23e', ink:'#0d3a30', font:'hand', scene:'waterfall' },
-  { name:'cânion vermelho', sky:['#f7c873','#fdeeda'], ground:'#a83c1e', accent:'#ffd23e', ink:'#4a1e0d', font:'impact', scene:'canyon' },
-  { name:'mar turquesa', sky:['#37b6c9','#d8f7f2'], ground:'#0a7d8c', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'sea' },
-  { name:'colinas verdes', sky:['#a8d8f0','#f2fae8'], ground:'#5a9e3f', accent:'#ff7a1a', ink:'#1e4620', font:'round', scene:'field' },
-  { name:'aurora boreal', sky:['#081226','#123a4a'], ground:'#d8ecf5', accent:'#37d67a', ink:'#eafcff', font:'round', scene:'aurora' },
-  { name:'rio na mata', sky:['#bfe8c9','#f4fbef'], ground:'#1e7d4f', accent:'#ffd23e', ink:'#0d3a24', font:'serif', scene:'forest' },
-  { name:'dunas ao entardecer', sky:['#c94a3a','#f7b267'], ground:'#d99c4c', accent:'#fff3e0', ink:'#ffffff', font:'serif', scene:'desert' },
-  { name:'pico nevado', sky:['#5a8fc9','#e8f4fb'], ground:'#7fa8c9', accent:'#ff7a1a', ink:'#ffffff', font:'black', scene:'snow' },
-  { name:'praia de coqueiros', sky:['#37b6e0','#e0f7fa'], ground:'#f2e2ac', accent:'#1e9e6e', ink:'#0d4a5e', font:'hand', scene:'beach' },
-  { name:'savana', sky:['#f7b267','#fdeeda'], ground:'#c9a23d', accent:'#7a4b00', ink:'#4a2e0d', font:'serif', scene:'field' },
-  { name:'penhasco no mar', sky:['#7db8dd','#e8f4fb'], ground:'#5a6274', accent:'#ffd23e', ink:'#ffffff', font:'black', scene:'sea' },
-  { name:'vale florido', sky:['#a8d8f0','#fff7e0'], ground:'#7db85a', accent:'#d1495b', ink:'#2e4a1e', font:'hand', scene:'field' },
-  { name:'lua cheia no lago', sky:['#101a3a','#2c3e6e'], ground:'#16294a', accent:'#f5e9c9', ink:'#eaf0ff', font:'serif', scene:'night' },
-  { name:'montanha roxa', sky:['#5b3a8e','#d8c9f2'], ground:'#3a2456', accent:'#ffd23e', ink:'#ffffff', font:'serif', scene:'mountains' },
-  { name:'floresta de bambu', sky:['#d8f2d8','#f4fbef'], ground:'#2e7d4f', accent:'#ffd23e', ink:'#123a24', font:'serif', scene:'forest' },
-  { name:'ilha tropical', sky:['#2ea8dd','#d8f7f2'], ground:'#0a8c7d', accent:'#ffd23e', ink:'#ffffff', font:'hand', scene:'beach' },
-  { name:'campo de girassóis', sky:['#7db8dd','#f7e8b0'], ground:'#e0a504', accent:'#7a4b00', ink:'#4a3200', font:'hand', scene:'field' },
-  { name:'geleira', sky:['#a8d4ef','#ffffff'], ground:'#cfe8f5', accent:'#2ea8ff', ink:'#14406e', font:'round', scene:'snow' },
-  { name:'farol na costa', sky:['#2c4a7c','#f7c873'], ground:'#1c344a', accent:'#ffd23e', ink:'#ffffff', font:'serif', scene:'sea' },
-  { name:'serra verde', sky:['#8fd0a8','#eef7ee'], ground:'#1e6e46', accent:'#ffd23e', ink:'#ffffff', font:'black', scene:'mountains' },
-  { name:'céu de outono', sky:['#c96a2e','#f7d8a8'], ground:'#7a3a1e', accent:'#ffd23e', ink:'#ffffff', font:'serif', scene:'forest' },
-  { name:'oásis', sky:['#37b6c9','#f7e3b0'], ground:'#d9b45c', accent:'#1e9e6e', ink:'#4a3200', font:'hand', scene:'lake' },
-  { name:'arco-íris no vale', sky:['#7db8dd','#e8f4fb'], ground:'#5a9e3f', accent:'#d1495b', ink:'#123a5e', font:'hand', scene:'rainbow' },
-];
-const landscapeForDay = day => LANDSCAPES[(Math.min(Math.max(day, 1), 31)) - 1];
-/* cenário SVG de fundo (sol/lua, montanhas, mar, mata...) nas cores do dia */
-function sceneSVG(cv) {
-  const g = cv.ground, a = cv.accent;
-  const sun = `<circle cx="78" cy="24" r="11" fill="${a}" opacity=".9"/>`;
-  const moon = `<circle cx="78" cy="22" r="10" fill="${a}"/><circle cx="83" cy="19" r="8.5" fill="${cv.sky[0]}"/>`;
-  const hills = `<path d="M0 78 Q 25 60 50 74 T 100 70 V100 H0 Z" fill="${g}"/>`;
-  const mounts = `<path d="M0 100 L26 52 L42 76 L58 44 L82 78 L100 58 V100 Z" fill="${g}"/><path d="M52 56 L58 44 L65 56 L60 52 L56 57 Z" fill="#ffffff" opacity=".9"/>`;
-  const sea = `<path d="M0 72 Q 16 66 33 72 T 66 72 T 100 72 V100 H0 Z" fill="${g}"/><path d="M0 84 Q 16 78 33 84 T 66 84 T 100 84" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".7"/>`;
-  const pines = [8,24,42,62,82].map((x,i)=>`<path d="M${x} ${66+(i%2)*8} l7 -20 l7 20 Z" fill="${g}"/><rect x="${x+5.6}" y="${66+(i%2)*8}" width="2.8" height="7" fill="#4a3200"/>`).join('');
-  const dunes = `<path d="M0 80 Q 30 62 58 76 T 100 72 V100 H0 Z" fill="${g}"/><path d="M0 92 Q 34 78 66 88 T 100 86 V100 H0 Z" fill="${g}" opacity=".65"/>`;
-  const scenes = {
-    sea: sun + sea,
-    beach: sun + sea + `<path d="M12 100 Q 14 74 24 62 M24 62 Q 14 54 6 58 M24 62 Q 26 50 36 50 M24 62 Q 34 56 40 62" stroke="${g}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
-    mountains: sun + mounts,
-    snow: sun + mounts + hills.replace(g, '#ffffff'),
-    forest: sun + hills + pines,
-    desert: sun + dunes + `<path d="M82 92 V68 M82 78 H74 V70 M82 84 h8 v-8" stroke="#2e7d4f" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
-    lake: sun + mounts.replace(g, g + '99') + sea,
-    field: sun + hills + `<circle cx="18" cy="86" r="2.4" fill="${a}"/><circle cx="38" cy="92" r="2.4" fill="#ffffff"/><circle cx="64" cy="88" r="2.4" fill="${a}"/><circle cx="86" cy="93" r="2.4" fill="#ffffff"/>`,
-    night: moon + `<circle cx="16" cy="18" r="1.4" fill="#fff"/><circle cx="34" cy="30" r="1.1" fill="#fff"/><circle cx="52" cy="14" r="1.5" fill="#fff"/><circle cx="64" cy="38" r="1.1" fill="#fff"/><circle cx="90" cy="44" r="1.3" fill="#fff"/>` + hills,
-    aurora: `<path d="M0 34 Q 30 12 58 28 T 100 20 V40 Q 66 30 34 42 T 0 48 Z" fill="${a}" opacity=".45"/><path d="M0 44 Q 34 24 64 38 T 100 32 V48 Q 62 40 30 50 T 0 56 Z" fill="#2ea8ff" opacity=".35"/>` + hills,
-    waterfall: sun + `<path d="M0 100 V44 L34 44 L40 100 Z M100 100 V44 L66 44 L60 100 Z" fill="${g}"/><path d="M42 44 H58 L56 100 H44 Z" fill="#bfe8f7" opacity=".92"/>`,
-    canyon: sun + `<path d="M0 100 V52 H30 L38 72 H62 L70 52 H100 V100 Z" fill="${g}"/><path d="M0 66 H34 M66 66 H100" stroke="#7a2e14" stroke-width="2.4"/>`,
-    rainbow: `<path d="M14 84 A40 40 0 0 1 86 84" fill="none" stroke="#e02b20" stroke-width="4"/><path d="M20 84 A34 34 0 0 1 80 84" fill="none" stroke="#f2b705" stroke-width="4"/><path d="M26 84 A28 28 0 0 1 74 84" fill="none" stroke="#37d67a" stroke-width="4"/><path d="M32 84 A22 22 0 0 1 68 84" fill="none" stroke="#2ea8ff" stroke-width="4"/>` + hills,
-  };
-  return `<svg class="cover-scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${scenes[cv.scene] || (sun + hills)}</svg>`;
-}
-let coverDay = new Date().getDate();   // capa de hoje; setinhas só folheiam (recarregar volta pra hoje)
-
-/* ---------- primeira tela: capa premium ---------- */
+/* ---------- primeira tela: capa editorial ---------- */
 function langTotals() {
   const total = L => (L.categories || []).reduce((a, c) =>
     a + (c.type === 'texts' ? (L.texts || []).length : (c.items || []).length), 0);
@@ -621,27 +462,44 @@ function showHome(choosing = false) {
   const totals = langTotals();
   if (!choosing) {
     const today = new Date();
-    const dateStr = today.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const dateStr = today.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+    const weekday = today.toLocaleDateString('pt-BR', { weekday: 'long' });
+    const total = totals.en + totals.ja;
     app.innerHTML = `
     <div class="book">
       <section class="cover" id="cover">
-        <div class="cover-frame">
-          <p class="cover-kicker">Dicionário pessoal · Inglês e japonês</p>
-          <h1 class="cover-title">My Lexico</h1>
-          <div class="cover-rule" aria-hidden="true"></div>
-          <p class="about">Palavras, collocations, chunks, phrasal verbs, idioms e textos
-          com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
-          <button class="open-btn" id="open">Abrir o dicionário ${ICON.next}</button>
-          <div class="cover-stats">
-            <span><strong>${totals.en}</strong> itens em inglês</span>
-            <span class="cover-dot" aria-hidden="true"></span>
-            <span><strong>${totals.ja}</strong> itens em japonês</span>
-          </div>
-          <p class="cover-foot"><span>By Berg</span><span>${dateStr}</span></p>
+        <div class="cover-top">
+          <span class="cover-brand">By Berg</span>
+          <button class="cover-plus" id="cover-plus" aria-label="Abrir o dicionário">${ICON.plus}</button>
         </div>
+        <p class="cover-date">${dateStr}</p>
+        <h1 class="cover-title">My Lexico</h1>
+        <p class="cover-meta"># ${total} ${total === 1 ? 'item' : 'itens'} guardados / ${weekday} · <span class="today">hoje</span></p>
+        <div class="cover-list">
+          <button class="cover-row" data-cover-lang="en">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="name">English</span>
+            <span class="count">${plural(totals.en, 'item', 'itens')}</span>
+            <span class="go">${ICON.next}</span>
+          </button>
+          <button class="cover-row" data-cover-lang="ja">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="name">日本語 · Japonês</span>
+            <span class="count">${plural(totals.ja, 'item', 'itens')}</span>
+            <span class="go">${ICON.next}</span>
+          </button>
+        </div>
+        <p class="about">Palavras, collocations, chunks, phrasal verbs, idioms e textos
+        com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
+        <button class="open-btn" id="open">Abrir o dicionário ${ICON.next}</button>
+        <p class="cover-foot"><span>dicionário pessoal</span><span class="sep">·</span><span>v${APP_VERSION}</span></p>
       </section>
+      ${bottomNav('home')}
     </div>`;
     document.getElementById('open').addEventListener('click', () => showHome(true));
+    document.getElementById('cover-plus').addEventListener('click', () => showHome(true));
+    app.querySelectorAll('[data-cover-lang]').forEach(b =>
+      b.addEventListener('click', () => { lang = b.dataset.coverLang; textIndex = 0; showMenu(); }));
     return;
   }
   app.innerHTML = `
@@ -672,6 +530,7 @@ function showHome(choosing = false) {
           <p class="lang-foot">My Lexico v${APP_VERSION} · By Berg</p>
         </div>
       </section>
+      ${bottomNav('home')}
     </div>`;
   document.getElementById('lang-back').addEventListener('click', () => showHome());
   app.querySelectorAll('[data-lang]').forEach(b =>
@@ -724,13 +583,13 @@ function showMenu() {
         ${searchBtn()}
       </header>
       <div class="menu-head">
-        <p class="menu-kicker">${esc(L.label)} · ${dateStr}</p>
+        <p class="menu-kicker">${dateStr} · <span class="today">hoje</span></p>
         <h1 class="page-title">${lang === 'en' ? 'English' : '日本語 · Japonês'}</h1>
         <p class="page-sub">Escolhe uma categoria para estudar ou revisar.</p>
       </div>
       <nav class="menu-grid" aria-label="Categorias">${items}</nav>
       ${dataTools()}
-    </section></div>`;
+    </section>${bottomNav(lang)}</div>`;
   document.getElementById('back').addEventListener('click', () => showHome(true)); bindSearch();
   bindDataTools(showMenu);
   app.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
@@ -800,6 +659,7 @@ function showSearch(query = '') {
          </div>`)
     : '<p class="empty">Digita uma palavra ou significado pra achar em todas as categorias e textos.</p>'}
     </section>
+    ${bottomNav('search')}
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
   document.getElementById('search-clear')?.addEventListener('click', () => showSearch(''));
@@ -914,6 +774,7 @@ function showCategory(cat, letter = null, selected = null) {
       </article>
     </div>
     </section>
+    ${bottomNav(lang)}
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
   bindTabs(); bindSearch();
@@ -990,7 +851,7 @@ function showFlowCategory(cat, letter=null, word=null){
       <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.filter(l=>present.has(l)).map(l=>`<button data-fl="${l}" aria-pressed="${letter===l}" class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
       ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" aria-pressed="${!!(word&&w.toLowerCase()===word.toLowerCase())}" style="animation-delay:${i*45}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}<p class="empty flow-none" id="flow-none" hidden>Nenhuma palavra com esse filtro. Limpa a busca ou escolhe outra letra.</p></div></div>`:''}
       ${word?`<div class="flow-step pop-in" id="flow-results"><h3>3 · ${esc(cat.title)} — ${esc(word)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
-    </div>` : ''}</section></div>`;
+    </div>` : ''}</section>${bottomNav(lang)}</div>`;
   document.getElementById('back').addEventListener('click',showMenu); bindTabs(); bindSearch();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
   app.querySelectorAll('[data-fl]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,b.dataset.fl)));
@@ -1058,6 +919,7 @@ function showTextList() {
     : `<p class="empty">Ainda não tem texto aqui. Toca em <strong>Novo texto</strong> para
        escrever um texto de estudo.</p>`}
     </section>
+    ${bottomNav(lang)}
     </div>`;
   document.getElementById('back').addEventListener('click', showMenu);
   bindTabs(); bindSearch();
@@ -1148,6 +1010,7 @@ function showText() {
       </div>
     </div>
     </section>
+    ${bottomNav(lang)}
     </div>`;
   document.getElementById('back').addEventListener('click', showTextList);
   bindTabs(); bindSearch();
@@ -1417,6 +1280,7 @@ function formShell(title, backLabel, body) {
         </div>
       </form>
     </section>
+    ${bottomNav(lang || 'home')}
     </div>`;
 }
 function formError(msg, fieldNames = []) {

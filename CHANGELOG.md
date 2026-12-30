@@ -3,6 +3,33 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v7.0.0 — 2026-12-30
+
+Novo estilo visual a pedido do Berg, com referência no Journalistic –
+Micro Journal ("aplique esse estilo no My Lexico"). Web e APK juntos,
+dados e funções intactos — a base de cada aparelho é preservada.
+
+- **Editorial minimalista**: fundo branco, muito espaço vazio, conteúdo
+  alinhado à esquerda em coluna estreita e respirável; serifada nos
+  títulos, na data, no verbete e no texto estudado; sans discreta em
+  metadados e controles.
+- **Um acento só**: preto e cinza como base, hairlines claras e âmbar
+  contido para "hoje", seleção, progresso e pequenos destaques.
+- **Saiu o visual da v6**: capa verde-floresta, latão, cartões grandes,
+  pílulas, sombras, molduras, azul-ardósia/bordô e excesso de bordas.
+  Também saiu o código morto das 31 capas/paisagens antigas.
+- **Listas simples**: idiomas e categorias como linhas editoriais com
+  contagem e divisórias finas; palavras e fluxo com bullets discretos;
+  abas de categoria como links de texto com sublinhado âmbar.
+- **Navegação inferior discreta** com ícones de linha pequenos
+  (Início, English, 日本語, Buscar) e ação "+" no topo da capa.
+- **Capa nova**: data, My Lexico em serifada grande, contagem de itens
+  com o dia da semana e "hoje" em âmbar, idiomas em lista.
+- Texto com áudio, busca, formulários, opções, modais, toasts e estados
+  vazios no mesmo sistema; player branco com progresso âmbar.
+- Ícone do app Android e barra de status no novo sistema
+  branco/preto/âmbar. Responsivo 360/390/768/1280, toque de 44px ou mais.
+
 ## v6.0.0 — 2026-12-30
 
 Redesign completo para visual profissional (pedido do Berg: "pode mudar

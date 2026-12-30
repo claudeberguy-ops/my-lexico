@@ -16,26 +16,32 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
    os dados das planilhas ficam espelhados em [`data.json`](data.json) — quando
    entrar palavra ou texto novo na planilha, o `data.json` é atualizado junto.
 
-## As telas (v6.0)
+## As telas (v7.0)
 
-Visual profissional de papelaria premium: papel quente, verde-floresta e
-latão, serifada nos títulos e no verbete, ícones de linha uniformes.
-Sem recorte de jornal, adesivo ou fonte manuscrita.
+Visual editorial minimalista, com referência no Journalistic – Micro
+Journal: fundo branco, muito espaço vazio, serifada nos títulos e no
+verbete, preto/cinza com um único acento âmbar, listas simples com
+divisórias finas e navegação inferior discreta. Sem cartões, pílulas,
+sombras ou capa colorida.
 
-- **Primeira tela:** capa única refinada, com a contagem de itens de cada
-  idioma e a data do dia. **Abrir o dicionário** leva à escolha de idioma
-  em cartões (**English** / **日本語 · Japonês**).
-- **Menu:** grade de cartões de categoria com ícone e contagem de itens;
+- **Primeira tela:** data do dia, **My Lexico** em serifada grande,
+  contagem de itens com "hoje" em âmbar e os idiomas em lista
+  (**English** / **日本語 · Japonês**). **Abrir o dicionário** leva à
+  escolha de idioma, também em linhas editoriais.
+- **Menu:** lista simples de categorias com ícone de linha e contagem;
   busca e opções (backup/importar) no cabeçalho.
-- **Categoria:** abas limpas para trocar de categoria, índice por letra,
-  lista de palavras e verbete de dicionário (definição, significado,
-  exemplo, collocations/chunks, estado no Anki). Collocations, Chunks,
-  Phrasal verbs, Idioms e Expressões seguem o fluxo letra → palavra base
-  → expressão inteira.
-- **Texto com áudio:** texto de estudo com as palavras ainda não
-  aprendidas grifadas e listadas ao lado; embaixo, o player com título,
-  barra de progresso, play/pausa, avançar e anterior/próximo. O áudio é a
-  leitura do próprio aparelho (`speechSynthesis`, en-US / ja-JP).
+- **Categoria:** abas de texto para trocar de categoria, índice por
+  letra, lista de palavras com bullets e verbete de dicionário
+  (definição, significado, exemplo, collocations/chunks, estado no
+  Anki). Collocations, Chunks, Phrasal verbs, Idioms e Expressões
+  seguem o fluxo letra → palavra base → expressão inteira.
+- **Texto com áudio:** texto de estudo em serifada com as palavras
+  ainda não aprendidas grifadas e listadas ao lado; embaixo, o player
+  branco com progresso âmbar, play/pausa, avançar e anterior/próximo.
+  O áudio é a leitura do próprio aparelho (`speechSynthesis`,
+  en-US / ja-JP).
+- **Navegação inferior:** Início, English, 日本語 e Buscar, com ícones
+  de linha pequenos e ponto âmbar na tela atual.
 
 ## Inserir informações manualmente (v4.0)
 
