@@ -18,29 +18,26 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
    existindo fora do app; inserções no site/APK ficam locais até a pessoa
    exportar, compartilhar ou salvar no Drive.
 
-## As telas (v9.0)
+## As telas (v9.4.0)
 
-Visual editorial minimalista, com referência no Journalistic – Micro
-Journal: fundo branco, muito espaço vazio, serifada nos títulos e no
-verbete, preto/cinza com um único acento âmbar, listas simples com
-divisórias finas e navegação inferior discreta. Sem cartões, pílulas,
-sombras ou capa colorida.
+UX/UI redistribuída a partir dos conceitos aprovados no Figma: papel
+quente, verde-petróleo e coral, hierarquia clara, uma ação principal
+por tela, listas compactas e divulgação progressiva. A identidade
+My Lexico continua reconhecível, sem botão flutuante competindo.
 
-- **Início:** página de estudo do dia — data, **My Lexico** em serifada,
-  engrenagem no topo direito, Continuar estudando, Hoje, Dias estudados
-  (heatmap âmbar), Palavra do dia da própria base, idiomas com contagem
-  e última atividade, Recentes e Estudo (Revisão de hoje · Progresso ·
-  Histórico).
-- **Menu English/日本語:** categorias em linhas editoriais com contagem;
-  busca e engrenagem de Configurações no cabeçalho, no topo direito.
+- **Início:** Bom estudo, continuar primeiro, Hoje em faixa única,
+  línguas em lista compacta, backup discreto e, abaixo, dias estudados,
+  palavra do dia, recentes e Estudo.
+- **Biblioteca English/日本語:** busca visível, categorias em lista
+  compacta com itens/aprendidas e Estudo abaixo, sem empurrar categorias.
 - **Categoria:** abas de texto para trocar de categoria, índice por
   letra, lista de palavras com bullets e verbete de dicionário
   (definição, significado, exemplo, collocations/chunks, estado no
   Anki). Collocations, Chunks, Phrasal verbs, Idioms e Expressões
   seguem o fluxo letra → palavra base → expressão inteira.
-- **Texto com áudio:** texto de estudo em serifada com as palavras
-  ainda não aprendidas grifadas e listadas ao lado; embaixo, o player
-  branco com progresso âmbar, play/pausa, avançar e anterior/próximo.
+- **Texto com áudio:** modos Ler/Destacar, legenda só ao destacar,
+  texto respirando, vocabulário resumido expansível e player compacto
+  antes das ações secundárias.
   O áudio é a leitura do próprio aparelho (`speechSynthesis`,
   en-US / ja-JP).
 - **Navegação inferior:** Início, English, 日本語 e Buscar, com ícones
@@ -114,7 +111,7 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v9.3.1** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v9.4.0** (2026-12-31). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
 
 ## Novidades da v8.0
 

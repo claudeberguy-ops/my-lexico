@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '9.3.1';
+const APP_VERSION = '9.4.0';
 const SCHEMA_VERSION = 2;
 const Core = window.LexicoCore;
 let textIndex = 0;
@@ -64,7 +64,7 @@ function applySettings() {
   document.documentElement.dataset.font = SETTINGS.font;
   document.documentElement.classList.toggle('reduce-motion', !!SETTINGS.reduceMotion);
   document.querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', dark ? '#121212' : '#ffffff');
+    ?.setAttribute('content', dark ? '#101613' : '#f7f5ef');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   if (SETTINGS.theme === 'system') applySettings();
@@ -1691,13 +1691,10 @@ function showSettings(backTo) {
 }
 function infoPageContent(slug) {
   const pages = {
-    news: { title: `Novidades da v${APP_VERSION}`, body: `<p><strong>Correções do teste profundo:</strong> “✓ já aprendi” agora move a palavra mesmo com duplicados antigos ou verbete faltando, mostra confirmação, registra no histórico e pode desfazer/voltar. Parágrafos japoneses ficam separados também com Enter simples, linha em branco ou sequência \\n colada. O título do texto não recebe grifo; destaque fica só no corpo.</p>
-    <p><strong>Base vazia:</strong> English e 日本語 começam sem textos nem verbetes de exemplo. As categorias continuam lá, prontas para a tua própria base. Quem tinha o exemplo antigo salvo neste aparelho tem só esse exemplo removido; itens adicionados ou editados de forma substancial ficam.</p>
-    <p><strong>Início de estudo:</strong> continuar de onde parou, revisão de hoje, dias estudados, palavra do dia da tua base, idiomas com última atividade e recentes — sem sair do visual editorial.</p>
-    <p><strong>Histórico e status:</strong> em Estudo, Revisão de hoje · Progresso · Histórico. O histórico registra adicionado, editado, aprendido, revisado, texto estudado e removido, com filtros simples. Verbete e texto mostram status, datas e próximo retorno quando houver.</p>
-    <p><strong>Dias estudados:</strong> calendário de quadradinhos em âmbar, sequência atual, maior sequência e total de dias. Conta revisar, aprender, marcar texto estudado e adicionar palavra/texto; só abrir o app não conta.</p>
-    <p><strong>Configurações no lugar certo:</strong> engrenagem no canto superior direito do Início e das telas English/日本語, sem entrar na barra inferior.</p>
-    <p>Também ficam as correções anteriores: categoria sem sobreposição, parágrafos japoneses preservados, voltar de Novidades/Ajuda/Privacidade para Configurações e Texto com áudio sem clique que seleciona/toca.</p>` },
+    news: { title: `Novidades da v${APP_VERSION}`, body: `<p><strong>Experiência redistribuída:</strong> o Início mostra primeiro continuar estudando, depois Hoje em faixa única, línguas em lista compacta e backup discreto. Busca, adicionar e configurações ficam acessíveis sem botão flutuante competindo.</p>
+    <p><strong>Biblioteca clara:</strong> English e 日本語 abrem com busca visível e categorias em lista compacta, com itens e aprendidas. Estudo continua disponível, sem empurrar as categorias para baixo.</p>
+    <p><strong>Texto com áudio focado:</strong> Ler e Destacar são modos separados; a legenda aparece só ao destacar. O texto respira, o vocabulário fica resumido e expansível e o player compacto vem antes das ações secundárias.</p>
+    <p><strong>Sem perder nada:</strong> base local, categorias, letra → palavra base pura → expressão, tradução PT obrigatória, destaques, já aprendi/voltar, parágrafos japoneses, revisão manual, histórico/heatmap, backup, Drive, ElevenLabs opcional, .apkg, PWA e Android continuam como estavam.</p>` },
     help: { title: 'Ajuda', body: `
     <h3>Base vazia</h3><p>O app nasce sem exemplo em English e 日本語. Adiciona a primeira palavra ou texto; cada aparelho guarda a própria base.</p>
     <h3>Histórico e dias estudados</h3><p>No Início, a área Estudo abre Revisão de hoje, Progresso e Histórico. Tocar num dia do calendário mostra os registros daquele dia. O histórico fica neste aparelho e entra no backup completo/Drive quando tu exportas ou salvas.</p>
@@ -2594,7 +2591,7 @@ function showHome(choosing = false) {
   if (!choosing) {
     const today = new Date();
     const dateStr = today.toLocaleDateString('pt-BR',
-      { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      { weekday: 'long', day: 'numeric', month: 'long' });
     const total = totals.en + totals.ja;
     const queue = reviewQueue().length;
     const due = dueReviewCount();
@@ -2616,21 +2613,22 @@ function showHome(choosing = false) {
     <div class="book">
       <section class="cover home-study" id="cover">
         <div class="cover-top">
-          <span class="cover-brand">By Berg</span>
+          <span class="cover-brand">My Lexico</span>
           <span class="cover-actions">
+            <button class="cover-plus" id="cover-search" aria-label="Buscar">${ICON.search}</button>
             <button class="cover-plus" id="cover-plus" aria-label="Adicionar palavra ou texto">${ICON.plus}</button>
             ${dataTools()}
           </span>
         </div>
         <p class="cover-date">${dateStr} · <span class="today">hoje</span></p>
-        <h1 class="cover-title">My Lexico</h1>
+        <h1 class="cover-title">Bom estudo.</h1>
         <p class="cover-meta">${total
-          ? `${plural(total, 'item guardado', 'itens guardados')} na tua base`
+          ? 'Continue de onde parou.'
           : 'Tua base começa vazia — a primeira palavra é tua.'}</p>
 
-        <section class="home-section" aria-label="Continuar estudando">
+        <section class="home-section home-continue" aria-label="Continuar estudando">
           <h2>Continuar estudando</h2>
-          ${continueTarget ? `<button class="continue-row" id="home-continue">
+          ${continueTarget ? `<button class="continue-row primary-continue" id="home-continue">
               <span><strong>${esc(continueTarget.record.term || continueTarget.record.title)}</strong>
               <small>${continueTarget.lang === 'en' ? 'English' : '日本語'} · ${esc(continueTarget.cat?.title || 'Texto com áudio')}</small></span>
               <span class="go">${ICON.next}</span>
@@ -2646,12 +2644,20 @@ function showHome(choosing = false) {
 
         <section class="home-section" aria-label="Hoje">
           <h2>Hoje</h2>
-          <div class="today-line">
-            <span><strong>${due}</strong> ${due === 1 ? 'revisão vencendo' : 'revisões vencendo'}</span>
-            <span><strong>${learning}</strong> ${learning === 1 ? 'palavra' : 'palavras'} p/ aprender</span>
-            <span><strong>${queue}</strong> na fila de revisão</span>
+          <div class="today-strip" role="group" aria-label="Resumo de hoje">
+            <span><strong>${queue}</strong><small>p/ revisar</small></span>
+            <span><strong>${learning}</strong><small>p/ aprender</small></span>
+            <span><strong>${stats.currentStreak}</strong><small>${stats.currentStreak === 1 ? 'dia seguido' : 'dias seguidos'}</small></span>
           </div>
-          <button class="open-btn" id="home-review">${queue ? 'Revisar agora' : 'Abrir revisão do dia'} ${ICON.next}</button>
+          <button class="open-btn" id="home-review">${queue ? 'Revisar manualmente' : 'Abrir revisão do dia'} ${ICON.next}</button>
+        </section>
+
+        <section class="home-section" aria-label="Idiomas">
+          <h2>Idiomas</h2>
+          <div class="cover-list home-languages">
+            ${languageRow('en', 'English')}
+            ${languageRow('ja', '日本語 · Japonês')}
+          </div>
         </section>
 
         <section class="home-section" aria-label="Dias estudados">
@@ -2677,14 +2683,6 @@ function showHome(choosing = false) {
             </div>`
             : `<p class="home-empty">Sem palavra do dia enquanto a base estiver vazia.
                Adiciona a primeira palavra e ela passa a vir da tua própria base.</p>`}
-        </section>
-
-        <section class="home-section" aria-label="Idiomas">
-          <h2>Idiomas</h2>
-          <div class="cover-list home-languages">
-            ${languageRow('en', 'English')}
-            ${languageRow('ja', '日本語 · Japonês')}
-          </div>
         </section>
 
         <section class="home-section" aria-label="Recentes">
@@ -2721,6 +2719,7 @@ function showHome(choosing = false) {
     bindDataTools(() => showHome());
     bindHeatmap();
     document.getElementById('cover-backup')?.addEventListener('click', () => showSettings(() => showHome()));
+    document.getElementById('cover-search').addEventListener('click', () => showSearch());
     document.getElementById('cover-plus').addEventListener('click', () => showQuickAdd());
     document.getElementById('home-continue')?.addEventListener('click', () =>
       openRecordTarget(META.lastOpened));
@@ -2813,7 +2812,12 @@ function showMenu() {
   const dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
   const items = cats.map(c => {
     const n = c.type === 'texts' ? (L.texts || []).length : (c.items || []).length;
-    const countLabel = c.type === 'texts' ? plural(n, 'texto', 'textos') : plural(n, 'item', 'itens');
+    const learned = c.type === 'texts'
+      ? (L.texts || []).filter(t => t.studied).length
+      : (c.items || []).filter(i => i.learned).length;
+    const countLabel = c.type === 'texts'
+      ? `${plural(n, 'texto', 'textos')} · ${learned} ${learned === 1 ? 'concluído' : 'concluídos'}`
+      : `${plural(n, 'item', 'itens')} · ${learned} ${learned === 1 ? 'aprendida' : 'aprendidas'}`;
     return `<button class="menu-card" data-cat="${esc(c.id)}" aria-label="${esc(c.title)}, ${countLabel}">
       <span class="menu-card-ic">${icons[c.id] || ''}</span>
       <span class="menu-card-txt"><span class="menu-card-title">${esc(c.title)}</span>
@@ -2827,17 +2831,20 @@ function showMenu() {
       <header class="cat-head">
         <button class="back" id="back">${ICON.back} idiomas</button>
         <span class="head-brand">My Lexico</span>
-        ${searchBtn()}
+        <button class="cover-plus" id="menu-add" aria-label="Adicionar palavra ou texto">${ICON.plus}</button>
         ${dataTools()}
       </header>
-      <div class="menu-head">
-        <p class="menu-kicker">${dateStr} · <span class="today">hoje</span></p>
+      <div class="menu-head library-head">
+        <p class="menu-kicker">Biblioteca · ${dateStr}</p>
         <h1 class="page-title">${lang === 'en' ? 'English' : '日本語 · Japonês'}</h1>
-        <p class="page-sub">Escolhe uma categoria para estudar ou revisar.</p>
+        <p class="page-sub">Tudo que você guardou, por categoria.</p>
       </div>
-      <nav class="study-links" aria-label="Estudo"><button id="menu-review">${ICON.cards} Revisão de hoje <span>${reviewQueue().length} na fila</span></button><button id="menu-progress">${ICON.book} Progresso</button><button id="menu-history">${ICON.book} Histórico</button><button id="menu-quickadd">${ICON.plus} Colar texto</button></nav><nav class="menu-grid" aria-label="Categorias">${items}</nav>
+      <button class="library-search" id="search-open" type="button">${ICON.search}<span>Buscar palavra, expressão ou texto</span></button>
+      <nav class="menu-grid" aria-label="Categorias">${items}</nav>
+      <nav class="study-links library-study" aria-label="Estudo"><button id="menu-review">${ICON.cards} Revisão de hoje <span>${reviewQueue().length} na fila</span></button><button id="menu-progress">${ICON.book} Progresso</button><button id="menu-history">${ICON.book} Histórico</button><button id="menu-quickadd">${ICON.plus} Colar texto</button></nav>
     </section>${bottomNav(lang)}</div>`;
   document.getElementById('back').addEventListener('click', () => showHome(true)); bindSearch();
+  document.getElementById('menu-add').addEventListener('click', () => showQuickAdd());
   bindDataTools(showMenu);
   document.getElementById('menu-review')?.addEventListener('click', () => showReview());
   document.getElementById('menu-progress')?.addEventListener('click', () => showProgress());
@@ -3272,6 +3279,7 @@ function highlight(text, words) {
 /* ---------- textos com áudio: destaque palavra/frase/parágrafo ---------- */
 let textMarkMode = 'word';   // 'word' | 'phrase' | 'paragraph'
 let textMarkOpen = false;
+let lastReaderRoute = '';
 const paragraphsOf = text =>
   String(text || '').split(/\n+/).map(p => p.trim()).filter(Boolean).length
     ? String(text || '').split(/\n+/).map(p => p.trim()).filter(Boolean)
@@ -3383,7 +3391,10 @@ function showTextList() {
 }
 
 function showText() {
-  setRoute(`#/${lang}/texts/${textIndex}`);
+  const readerRoute = `#/${lang}/texts/${textIndex}`;
+  if (readerRoute !== lastReaderRoute) textMarkOpen = false;
+  lastReaderRoute = readerRoute;
+  setRoute(readerRoute);
   stopAudio();
   const L = DATA.languages[lang];
   const texts = L.texts || [];
@@ -3408,29 +3419,61 @@ function showText() {
   app.innerHTML = `
     <div class="book">${spiral()}${tabsNav('texto-com-audio')}
     <section class="page flip">
-    <header class="cat-head">
+    <header class="cat-head reader-head">
       <button class="back" id="back">${ICON.back} textos</button>
       <h1 class="texts-title">${ransom('Texto com áudio')}</h1>
       ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
+    <p class="reader-eyebrow">Texto com áudio · ${lang === 'en' ? 'English' : '日本語'}</p>
     <h2 class="study-title">${ransom(t.title, 'ransom-text-title')}</h2>
     ${statusHtml(lang, 'texto-com-audio', t, 'text')}
-    <p class="mark-legend" aria-label="Legenda das marcações">
+    <div class="reader-mode" role="group" aria-label="Modo do texto">
+      <button type="button" id="reader-read" class="sel" aria-pressed="true">Ler</button>
+      <button type="button" id="reader-highlight" aria-pressed="false">Destacar</button>
+    </div>
+    <p class="mark-legend" id="mark-legend" aria-label="Legenda das marcações" hidden>
       <span><mark>palavra p/ aprender</mark></span>
       <span><span class="legend-phrase">frase destacada</span></span>
       <span><span class="legend-paragraph">parágrafo destacado</span></span>
     </p>
     <div class="text-grid">
       <div class="study-text" lang="${lang === 'ja' ? 'ja' : 'en'}">${paraHtml}</div>
-      <aside class="new-words">
+      <aside class="new-words vocab-summary">
+        <details class="vocab-details" open>
+        <summary><span>Vocabulário do texto</span><strong>${unknown.length} p/ aprender · ${learnedWords.length} aprend.</strong></summary>
         <h3>Palavra p/ aprender (${unknown.length})</h3>
         ${unknown.length ? `<ul>${unknown.map(w => wordRowHtml(L, w, false)).join('')}</ul>`
           : '<p class="empty">Nenhuma palavra p/ aprender. Seleciona uma palavra no texto e toca em Adicionar ao dicionário.</p>'}
         <h3 class="learned-head">Palavra aprendida (${learnedWords.length})</h3>
         ${learnedWords.length ? `<ul>${learnedWords.map(w => wordRowHtml(L, w, true)).join('')}</ul>`
           : '<p class="empty">Nenhuma palavra aprendida ainda.</p>'}
+        </details>
       </aside>
+    </div>
+    <div class="player slim">
+      <div class="progress" aria-hidden="true"><div id="bar" style="width:0%"></div></div>
+      <div class="player-row">
+        <button id="prev" title="Texto anterior" aria-label="Texto anterior" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prevTrack}</button>
+        <button id="play" class="play-btn" title="Ouvir" aria-label="Ouvir">${ICON.play}</button>
+        <button id="restart" title="Ouvir do começo" aria-label="Ouvir do começo">${ICON.phones}</button>
+        <button id="back-sentence" title="Frase anterior" aria-label="Frase anterior">${ICON.prev}</button>
+        <button id="fwd" title="Avançar frase" aria-label="Avançar frase">${ICON.fwd}</button>
+        <button id="next" title="Próximo texto" aria-label="Próximo texto" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>${ICON.nextTrack}</button>
+        <button id="repeat" class="player-mini" aria-pressed="false" title="Repetir o texto ao terminar">Repetir</button><button id="rate" class="player-mini" title="Velocidade da voz">${String(SETTINGS.audioRate).replace(".", ",")}×</button><span class="player-sep" aria-hidden="true"></span>
+        <span class="player-title">${esc(t.title)}</span>
+        <span class="player-time" id="ptime">00:00 / ~${fmtTime(estMsOf(t.text))} estimado</span>
+      </div>
+      <label class="player-seek"><span>Frase</span>
+        <input type="range" id="sentence-seek" min="0" max="${Math.max(0, totalSentences - 1)}"
+          step="1" value="0" aria-label="Ir para a frase">
+        <span id="sentence-pos">1 de ${totalSentences}</span></label>
+      <div class="voice-note" id="voice-note" hidden>
+        <p>Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
+        Instala/ativa uma voz ${lang === 'en' ? 'em inglês' : 'em japonês'} nas configurações de
+        texto-para-fala do aparelho, ou lê o texto destacado na tela.</p>
+        <button id="copy-text" type="button">Copiar o texto</button>
+      </div>
     </div>
     <section class="add-dict-guide" aria-label="Adicionar ao dicionário">
       <div>
@@ -3496,30 +3539,6 @@ function showText() {
         <span class="dt-msg" id="sel-msg" role="status"></span>
       </div>
     </footer>
-    <div class="player slim">
-      <div class="progress" aria-hidden="true"><div id="bar" style="width:0%"></div></div>
-      <div class="player-row">
-        <button id="prev" title="Texto anterior" aria-label="Texto anterior" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prevTrack}</button>
-        <button id="play" class="play-btn" title="Ouvir" aria-label="Ouvir">${ICON.play}</button>
-        <button id="restart" title="Ouvir do começo" aria-label="Ouvir do começo">${ICON.phones}</button>
-        <button id="back-sentence" title="Frase anterior" aria-label="Frase anterior">${ICON.prev}</button>
-        <button id="fwd" title="Avançar frase" aria-label="Avançar frase">${ICON.fwd}</button>
-        <button id="next" title="Próximo texto" aria-label="Próximo texto" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>${ICON.nextTrack}</button>
-        <button id="repeat" class="player-mini" aria-pressed="false" title="Repetir o texto ao terminar">Repetir</button><button id="rate" class="player-mini" title="Velocidade da voz">${String(SETTINGS.audioRate).replace(".", ",")}×</button><span class="player-sep" aria-hidden="true"></span>
-        <span class="player-title">${esc(t.title)}</span>
-        <span class="player-time" id="ptime">00:00 / ~${fmtTime(estMsOf(t.text))} estimado</span>
-      </div>
-      <label class="player-seek"><span>Frase</span>
-        <input type="range" id="sentence-seek" min="0" max="${Math.max(0, totalSentences - 1)}"
-          step="1" value="0" aria-label="Ir para a frase">
-        <span id="sentence-pos">1 de ${totalSentences}</span></label>
-      <div class="voice-note" id="voice-note" hidden>
-        <p>Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
-        Instala/ativa uma voz ${lang === 'en' ? 'em inglês' : 'em japonês'} nas configurações de
-        texto-para-fala do aparelho, ou lê o texto destacado na tela.</p>
-        <button id="copy-text" type="button">Copiar o texto</button>
-      </div>
-    </div>
     </section>
     ${bottomNav(lang)}
     </div>`;
@@ -3641,6 +3660,16 @@ function showText() {
     btn.setAttribute('aria-expanded', String(open));
     btn.classList.toggle('on', open);
     if (popId === 'mark-pop') textMarkOpen = open;
+    const legend = document.getElementById('mark-legend');
+    if (legend) legend.hidden = !textMarkOpen;
+    const readBtn = document.getElementById('reader-read');
+    const highlightBtn = document.getElementById('reader-highlight');
+    if (readBtn && highlightBtn) {
+      readBtn.classList.toggle('sel', !textMarkOpen);
+      readBtn.setAttribute('aria-pressed', String(!textMarkOpen));
+      highlightBtn.classList.toggle('sel', textMarkOpen);
+      highlightBtn.setAttribute('aria-pressed', String(textMarkOpen));
+    }
     if (syncMarkMode) syncMarkMode();
   };
   const pop = (btnId, popId) => document.getElementById(btnId).addEventListener('click', () => {
@@ -3649,6 +3678,12 @@ function showText() {
   });
   pop('mark-menu-btn', 'mark-pop');
   pop('dict-menu-btn', 'dict-pop');
+  document.getElementById('reader-read').addEventListener('click', () =>
+    openPop('mark-menu-btn', 'mark-pop', false));
+  document.getElementById('reader-highlight').addEventListener('click', () =>
+    openPop('mark-menu-btn', 'mark-pop', true));
+  if (window.matchMedia('(max-width: 640px)').matches)
+    document.querySelector('.vocab-details')?.removeAttribute('open');
   if (textMarkOpen) openPop('mark-menu-btn', 'mark-pop', true);
   const markHints = {
     word: 'Agora toca numa palavra do texto. Toca de novo na mesma palavra para remover.',

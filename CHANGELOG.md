@@ -3,6 +3,28 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v9.4.0 — 2026-12-31
+
+UX/UI do My Lexico principal redistribuída a partir dos conceitos
+aprovados no Figma, web e Android, sem alterar dados ou funcionalidades.
+
+- **Início:** Bom estudo, continuar primeiro, Hoje em faixa única,
+  línguas em lista compacta, backup discreto e busca/adicionar/
+  configurações acessíveis sem botão flutuante competindo.
+- **Biblioteca:** English/日本語 com busca visível e categorias em
+  lista compacta com itens e aprendidas; Estudo fica abaixo.
+- **Texto com áudio:** Ler/Destacar separados, legenda só ao destacar,
+  texto respirando, vocabulário resumido expansível e player compacto
+  antes de adicionar/ações secundárias.
+- **Sistema visual:** papel quente, verde-petróleo e coral, hierarquia
+  clara, uma ação principal por tela, divulgação progressiva, alvos de
+  44px, foco visível e contraste claro/escuro.
+- **Preservado:** base local e migrações, EN/JP vazios publicados,
+  categorias, letra → base pura → expressão, tradução PT obrigatória,
+  destaques, já aprendi/voltar, parágrafos JP, revisão manual sem FSRS,
+  histórico/heatmap, backup, Drive, ElevenLabs opcional, .apkg, PWA e
+  Android back/TTS/share.
+
 ## v9.3.1 — 2026-12-30
 
 Correções dos erros encontrados no teste profundo da v9.3.0 no Chrome,
