@@ -3,6 +3,30 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v9.2.0 — 2026-12-30
+
+Segunda lista manuscrita do Texto com áudio, sem redesign geral.
+
+- **Bug do clique corrigido**: tocar/clicar no corpo do texto não seleciona
+  tudo e não toca áudio. A causa era o handler de cada frase chamar o player
+  fora do modo Destacar. Áudio só pelos botões explícitos do player.
+- **Destaques distintos**: palavra p/ aprender mantém o grifo âmbar; frase
+  destacada fica azul e sublinhada; parágrafo destacado fica verde e
+  sublinhado, com legenda curta e leitura em claro/escuro.
+- **Seções renomeadas**: “Palavra p/ aprender (N)” e, abaixo,
+  “Palavra aprendida (N)”, mantendo tradução menor em vermelho.
+- **Adicionar ao dicionário intuitivo**: guia visível em 3 passos, prévia da
+  seleção, formulário com palavra/expressão, categoria, tradução PT
+  obrigatória, exemplo opcional e estado; verbete existente é atualizado
+  sem duplicar, com aviso.
+- **Destacar intuitivo**: controles “Destacar: Palavra | Frase | Parágrafo”,
+  instrução do próximo toque, fechar/remover fácil e arrastar para selecionar
+  não dispara destaque nem áudio.
+- **Texto novo no padrão**: parágrafos normalizados sem alterar o conteúdo;
+  todo texto abre com título, corpo, Palavra p/ aprender, Palavra aprendida,
+  legenda/destaques, ações, Marcar estudado e player na mesma lógica do
+  texto padrão. Textos antigos são normalizados com segurança ao carregar.
+
 ## v9.1.0 — 2026-12-30
 
 Correções manuscritas do Texto com áudio, preservando o layout editorial.

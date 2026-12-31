@@ -110,7 +110,7 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v9.1.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v9.2.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
 
 ## Novidades da v8.0
 
@@ -197,3 +197,16 @@ testes estáticos, validação JSON e varredura básica de segredos.
   próprios; a voz Google do aparelho é o padrão sem custo.
 - **Zerar tudo** em Configurações > Zona de risco limpa o aparelho sem
   snapshot/arquivo residual e sem apagar o backup remoto do Drive.
+
+
+## v9.2.0 — Texto com áudio intuitivo
+
+- Clicar no texto não seleciona tudo nem toca áudio; áudio só pelo player.
+- Frase destacada azul sublinhada e parágrafo destacado verde sublinhado;
+  palavra p/ aprender mantém o grifo âmbar, com legenda.
+- Seções **Palavra p/ aprender (N)** e **Palavra aprendida (N)**.
+- **Adicionar ao dicionário** guiado em 3 passos, com tradução PT
+  obrigatória, exemplo opcional e atualização sem duplicar.
+- Controles **Destacar: Palavra | Frase | Parágrafo** com instrução clara.
+- Textos novos e antigos normalizados para o mesmo padrão de parágrafos,
+  seções, destaques, ações e player do texto que já vem no app.

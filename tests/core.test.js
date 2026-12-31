@@ -52,7 +52,7 @@ assert.ok(Core.reviewInterval('good', 2) >= 3);
 assert.ok(Core.reviewInterval('easy', 4) > Core.reviewInterval('hard', 4));
 
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-assert.match(app, /APP_VERSION = '9\.1\.0'/);
+assert.match(app, /APP_VERSION = '9\.2\.0'/);
 assert.ok(!app.includes('innerHTML = item.term'), 'não injeta termo cru');
 const driveConfig = fs.readFileSync(path.join(__dirname, '..', 'drive-config.js'), 'utf8');
 assert.match(driveConfig, /drive\.file/);
@@ -69,3 +69,11 @@ withMarks.languages.en.texts[0].highlights = [
 assert.deepEqual(Core.validateData(withMarks), []);
 withMarks.languages.en.texts[0].highlights.push({ kind: 'bogus', text: 'x' });
 assert.ok(Core.validateData(withMarks).length > 0, 'destaque inválido é recusado');
+
+assert.equal(Core.normalizeStudyText('First  line.\r\ncontinued here.\n\n\nSecond   para !'),
+  'First line. continued here.\n\nSecond para!');
+const normalized = Core.ensureIds(base());
+normalized.languages.en.texts[0].text = 'One.\nTwo.\n\nThree.';
+Core.ensureIds(normalized);
+assert.equal(normalized.languages.en.texts[0].text, 'One. Two.\n\nThree.');
+assert.deepEqual(normalized.languages.en.texts[0].highlights, []);

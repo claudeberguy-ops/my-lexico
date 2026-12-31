@@ -18,6 +18,27 @@
   }
   const stableId = (kind, lang, category, label) =>
     `${kind}-${lang}-${category || 'text'}-${hash(`${lang}|${category || ''}|${fold(label).trim()}`)}`;
+  function normalizeStudyText(value) {
+    return String(value ?? '').replace(/\r\n?/g, '\n')
+      .split(/\n[ \t]*\n+/)
+      .map(para => para.replace(/\n/g, ' ').replace(/[ \t]+/g, ' ')
+        .replace(/\s+([,.;:!?%])/g, '$1').trim())
+      .filter(Boolean).join('\n\n');
+  }
+  function normalizeTextRecord(text) {
+    if (!text || typeof text !== 'object') return text;
+    text.title = String(text.title || '').trim().replace(/\s+/g, ' ');
+    text.text = normalizeStudyText(text.text);
+    text.newWords = Array.isArray(text.newWords)
+      ? [...new Set(text.newWords.map(w => String(w).trim()).filter(Boolean))] : [];
+    text.userMarks = Array.isArray(text.userMarks)
+      ? [...new Set(text.userMarks.map(w => String(w).trim()).filter(Boolean))] : [];
+    text.highlights = Array.isArray(text.highlights) ? text.highlights.filter(h =>
+      h && ['word', 'phrase', 'paragraph'].includes(h.kind) && String(h.text || '').trim()) : [];
+    text.anki = !!text.anki;
+    text.studied = !!text.studied;
+    return text;
+  }
   function ensureIds(data) {
     if (!data || typeof data !== 'object') return data;
     data.schemaVersion = Math.max(2, Number(data.schemaVersion) || 0);
@@ -37,6 +58,7 @@
         }
       }
       for (const text of language.texts || []) {
+        normalizeTextRecord(text);
         if (!text.id || used.has(text.id)) text.id = stableId('text', lk, 'texto-com-audio', text.title || 'texto');
         let base = text.id, suffix = 2;
         while (used.has(text.id)) text.id = `${base}-${suffix++}`;
@@ -220,7 +242,7 @@
     if (grade === 'easy') return Math.round(base * 1.6);
     return base;
   };
-  root.LexicoCore = { LANGS, clone, fold, hash, stableId, ensureIds, validateData,
+  root.LexicoCore = { LANGS, clone, fold, hash, stableId, normalizeStudyText, normalizeTextRecord, ensureIds, validateData,
     validData, indexData, compareData, mergeData, editDistance, searchScore, reviewInterval };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.LexicoCore;
 })(typeof window !== 'undefined' ? window : globalThis);

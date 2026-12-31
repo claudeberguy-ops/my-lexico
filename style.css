@@ -622,3 +622,45 @@ html[data-theme="dark"] .text-word-translation{color:#f28b82}
   .eleven-row{flex-direction:column;align-items:flex-start;gap:6px}
   .eleven-row .set-input{width:100%;max-width:100%}
 }
+
+
+/* ---------- v9.2.0: Texto com áudio intuitivo ---------- */
+:root{--phrase-bg:#dbeafe;--phrase-line:#2563eb;--para-bg:#dcfce7;--para-line:#15803d}
+html[data-theme="dark"]{--phrase-bg:#172554;--phrase-line:#93c5fd;--para-bg:#052e16;--para-line:#86efac}
+.mark-legend{display:flex;gap:18px;flex-wrap:wrap;margin:-14px 0 26px;color:var(--muted);
+  font-family:var(--sans);font-size:.86rem}
+.legend-phrase,.user-phrase-mark{background:var(--phrase-bg);text-decoration:underline;
+  text-decoration-color:var(--phrase-line);text-decoration-thickness:2px;text-underline-offset:3px;
+  border-radius:2px;padding:0 .08em}
+.legend-paragraph{background:var(--para-bg);text-decoration:underline;
+  text-decoration-color:var(--para-line);text-decoration-thickness:2px;text-underline-offset:3px;
+  border-radius:2px;padding:0 .08em}
+.user-para-mark{background:var(--para-bg);box-shadow:0 0 0 6px var(--para-bg);
+  text-decoration:underline;text-decoration-color:var(--para-line);
+  text-decoration-thickness:2px;text-underline-offset:4px;border-radius:3px}
+.hide-marks .user-phrase-mark,.hide-marks .user-para-mark{background:transparent;
+  box-shadow:none;text-decoration:none}
+.sentence-span{cursor:text}
+.sentence-span:hover{background:transparent}
+.study-text.marking .sentence-span{cursor:pointer}
+.study-text.marking .sentence-span:hover{outline:1px dashed var(--amber);outline-offset:2px}
+.add-dict-guide{display:flex;align-items:center;justify-content:space-between;gap:24px;
+  margin-top:42px;padding:18px 0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.add-dict-guide strong{display:block;font-family:var(--serif);font-size:1.12rem;margin-bottom:4px}
+.add-dict-guide span{display:block;color:var(--muted);line-height:1.6}
+.add-dict-guide .selected-preview{color:var(--ink2);font-weight:600;margin-top:6px}
+.add-dict-main{flex:none;min-height:48px;border:1px solid var(--ink);border-radius:999px;
+  padding:0 18px;font-weight:700;background:var(--ink);color:var(--bg)}
+.add-dict-main:hover{background:var(--amber-text);border-color:var(--amber-text)}
+.dict-pop{align-items:flex-end}
+.dict-form-title{flex-basis:100%;font-family:var(--serif);font-size:1.12rem}
+.dict-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.88rem;flex:1;min-width:180px}
+.dict-field input,.dict-field select{width:100%}
+.dict-actions{display:flex;gap:18px;align-items:center}
+#sel-add-dict{border:1px solid var(--ink);border-radius:999px;padding:0 16px;background:var(--ink);color:var(--bg);font-weight:700}
+.mark-label{font-family:var(--serif);font-size:1.05rem}
+@media(max-width:640px){
+  .add-dict-guide{align-items:flex-start;flex-direction:column;gap:14px}
+  .add-dict-main{width:100%}
+  .dict-field{flex-basis:100%}
+}

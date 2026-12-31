@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '9.1.0';
+const APP_VERSION = '9.2.0';
 const SCHEMA_VERSION = 2;
 const Core = window.LexicoCore;
 let textIndex = 0;
@@ -1235,7 +1235,7 @@ function showSettings(backTo) {
           <span class="set-row-title">Base deste aparelho</span>
           <span class="set-row-desc">Cada aparelho tem a sua. A base publicada em data.json é pública no site/GitHub; inserções locais não sobem sozinhas.</span></div>
           <span class="set-row-value">${countItems(DATA)} itens/textos</span></div>
-        ${actionRow('set-news', ICON.book, 'Novidades da versão', 'O que mudou na v9.1.0.', '')}
+        ${actionRow('set-news', ICON.book, 'Novidades da versão', 'O que mudou na v9.2.0.', '')}
         ${actionRow('set-help', ICON.book, 'Ajuda', 'Backup, Drive, voz, Anki, importar e offline.', '')}
         ${actionRow('set-privacy', ICON.book, 'Privacidade', 'O que fica no aparelho e o que só sai quando tu envias.', '')}
         ${actionRow('set-install', ICON.download, 'Instalar o app web', 'Adicionar à tela inicial quando o navegador permitir.', '')}
@@ -1383,12 +1383,10 @@ function showSettings(backTo) {
     showToast('Tudo zerado neste aparelho, sem arquivo residual.');
     showHome();
   });
-  document.getElementById('set-news').addEventListener('click', () => showInfoPage('Novidades da v9.1.0', `
-    <p>Histórico e botão voltar previsíveis, deep links, backup completo com mescla,
-    IDs estáveis e exclusões sem ressurreição.</p>
-    <p>Texto com áudio: título menor, tradução vermelha menor abaixo da palavra,
-    destaque por palavra/frase/parágrafo, tradução obrigatória ao adicionar do texto,
-    botão Marcar estudado com contorno e player menor.</p>
+  document.getElementById('set-news').addEventListener('click', () => showInfoPage('Novidades da v9.2.0', `
+    <p>Texto com áudio: clicar no texto não seleciona tudo nem toca áudio; áudio só pelo player.</p>
+    <p>Frase e parágrafo destacados em outra cor e sublinhados, com legenda. Seções Palavra p/ aprender e Palavra aprendida.</p>
+    <p>Adicionar ao dicionário ficou guiado: seleciona, toca no botão, preenche tradução obrigatória e salva sem duplicar. Textos novos seguem o mesmo padrão do texto que já vem no app.</p>
     <p>Áudio menos robótico: melhor voz Google/sistema automática e ElevenLabs opcional
     com a tua própria chave guardada só no aparelho. Login do Drive corrigido e erros
     do Google agora mostram código acionável. Zerar tudo não deixa arquivo residual.</p>
@@ -2699,11 +2697,21 @@ function toggleTextHighlight(t, kind, text, paraIdx = null) {
 }
 function markWordsFor(t, unknown) {
   const fromHighlights = textHighlights(t)
-    .filter(h => h.kind === 'word' || h.kind === 'phrase')
+    .filter(h => h.kind === 'word')
     .map(h => h.text)
     .filter(text => !(text.split(/\s+/).length === 1 && isLearned(text)));
   const legacy = (t.userMarks || []).filter(text => !isLearned(text));
   return [...unknown, ...fromHighlights, ...legacy];
+}
+function renderStudySentence(sentence, t, unknown) {
+  const phrases = [...new Set(textHighlights(t).filter(h => h.kind === 'phrase')
+    .map(h => h.text.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const words = markWordsFor(t, unknown);
+  if (!phrases.length) return highlight(sentence, words);
+  const re = new RegExp(`(${phrases.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return String(sentence).split(re).map((part, i) => i % 2
+    ? `<span class="user-phrase-mark">${highlight(part, words)}</span>`
+    : highlight(part, words)).join('');
 }
 const meaningOf = (L, term) => {
   const hit = findVocab(L, term);
@@ -2778,8 +2786,7 @@ function showText() {
     const marked = textHighlights(t).some(h => h.kind === 'paragraph' && h.paraIdx === paraIdx);
     const inner = sentences.map(sentence => {
       const i = sentenceCursor++;
-      return `<span class="sentence-span" data-sentence="${i}" data-para="${paraIdx}" tabindex="0" role="button"
-          aria-label="Ouvir a partir da frase ${i + 1}">${highlight(sentence, markWordsFor(t, unknown))}</span>`;
+      return `<span class="sentence-span" data-sentence="${i}" data-para="${paraIdx}">${renderStudySentence(sentence, t, unknown)}</span>`;
     }).join(' ');
     return `<p class="study-para ${marked ? 'user-para-mark' : ''}" data-para="${paraIdx}">${inner}</p>`;
   }).join('');
@@ -2795,16 +2802,30 @@ function showText() {
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
     <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${ransom(t.title, 'ransom-text-title')}</span></h2>
+    <p class="mark-legend" aria-label="Legenda das marcações">
+      <span><mark>palavra p/ aprender</mark></span>
+      <span><span class="legend-phrase">frase destacada</span></span>
+      <span><span class="legend-paragraph">parágrafo destacado</span></span>
+    </p>
     <div class="text-grid">
       <div class="study-text" lang="${lang === 'ja' ? 'ja' : 'en'}">${paraHtml}</div>
       <aside class="new-words">
-        <h3>Palavras que eu não sabia</h3>
+        <h3>Palavra p/ aprender (${unknown.length})</h3>
         ${unknown.length ? `<ul>${unknown.map(w => wordRowHtml(L, w, false)).join('')}</ul>`
-          : '<p class="empty">Nenhuma — já aprendeu todas.</p>'}
-        ${learnedWords.length ? `<h3 class="learned-head">Já aprendidas (sem grifo)</h3>
-          <ul>${learnedWords.map(w => wordRowHtml(L, w, true)).join('')}</ul>` : ''}
+          : '<p class="empty">Nenhuma palavra p/ aprender. Seleciona uma palavra no texto e toca em Adicionar ao dicionário.</p>'}
+        <h3 class="learned-head">Palavra aprendida (${learnedWords.length})</h3>
+        ${learnedWords.length ? `<ul>${learnedWords.map(w => wordRowHtml(L, w, true)).join('')}</ul>`
+          : '<p class="empty">Nenhuma palavra aprendida ainda.</p>'}
       </aside>
     </div>
+    <section class="add-dict-guide" aria-label="Adicionar ao dicionário">
+      <div>
+        <strong>Adicionar ao dicionário</strong>
+        <span>1. Seleciona uma palavra ou expressão no texto. 2. Toca no botão. 3. Preenche a tradução e salva.</span>
+        <span class="selected-preview" id="selected-preview">Nenhuma seleção ainda.</span>
+      </div>
+      <button type="button" id="open-add-dict" class="add-dict-main">${ICON.bookPlus} Adicionar ao dicionário</button>
+    </section>
     <footer class="text-footer">
       <div class="icon-row" role="toolbar" aria-label="Opções do texto">
         <button class="icon-btn" id="edit-text" title="Editar texto">${ICON.pencil}<span>Editar</span></button>
@@ -2814,22 +2835,22 @@ function showText() {
         <button class="icon-btn" id="mark-menu-btn" aria-expanded="false"
           title="Destacar palavra, frase ou parágrafo">${ICON.marker}<span>Destacar</span></button>
         <button class="icon-btn" id="dict-menu-btn" aria-expanded="false"
-          title="Adicionar selecionado ao dicionário">${ICON.bookPlus}<span>Dicionário</span></button>
+          title="Adicionar selecionado ao dicionário">${ICON.bookPlus}<span>Adicionar ao dicionário</span></button>
+        <button id="studied-btn" class="studied-toggle ${t.studied ? 'is-studied' : ''}"
+          aria-pressed="${!!t.studied}">${t.studied ? 'Estudado ✓' : 'Marcar estudado'}</button>
         <button class="icon-btn on" id="mark-toggle" aria-pressed="true"
           title="Ocultar etiquetas e grifos">${ICON.eye}<span>Tags ✓</span></button>
       </div>
       <div class="foot-pop mark-pop" id="mark-pop" hidden>
-        <div class="mark-mode" role="group" aria-label="Tipo de destaque">
+        <strong class="mark-label">Destacar:</strong>
+        <div class="mark-mode" role="group" aria-label="Destacar palavra, frase ou parágrafo">
           ${[['word', 'Palavra'], ['phrase', 'Frase'], ['paragraph', 'Parágrafo']].map(([v, label]) =>
             `<button type="button" data-mark-mode="${v}" class="${textMarkMode === v ? 'sel' : ''}"
               aria-pressed="${textMarkMode === v}">${label}</button>`).join('')}
         </div>
-        <span class="sel-label" id="mark-hint">toca numa palavra do texto pra destacar; toca de novo pra tirar</span>
-        <button id="sel-unknown">Não sei</button>
-        <button id="sel-known">Já sabia</button>
+        <span class="sel-label" id="mark-hint">Agora toca numa palavra do texto. Toca de novo no mesmo trecho para remover.</span>
         <button id="mark-btn">Destacar seleção</button>
-        <button id="studied-btn" class="studied-toggle ${t.studied ? 'is-studied' : ''}"
-          aria-pressed="${!!t.studied}">${t.studied ? 'Estudado ✓' : 'Marcar estudado'}</button>
+        <button id="mark-close" type="button">Fechar destaque</button>
         ${highlights.length ? `<ul class="highlight-list" aria-label="Destaques deste texto">
           ${highlights.map(h => `<li><span class="highlight-kind">${{ word: 'palavra', phrase: 'frase', paragraph: 'parágrafo' }[h.kind] || h.kind}</span>
             <span class="highlight-text">${esc(h.text)}</span>
@@ -2837,14 +2858,27 @@ function showText() {
               aria-label="Remover destaque ${esc(h.text)}">remover</button></li>`).join('')}
         </ul>` : ''}
       </div>
-      <div class="foot-pop" id="dict-pop" hidden>
-        <label class="sel-label" for="dict-cat">adicionar selecionado em</label>
-        <select id="dict-cat">${L.categories.filter(c => c.type !== 'texts').map(c =>
-          `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select>
-        <label class="sel-label" for="dict-meaning">tradução (PT) *</label>
-        <input id="dict-meaning" type="text" autocomplete="off" required
-          placeholder="tradução obrigatória para adicionar">
-        <button id="sel-add-dict">${ICON.plus} adicionar</button>
+      <div class="foot-pop dict-pop" id="dict-pop" hidden>
+        <strong class="dict-form-title">Adicionar ao dicionário</strong>
+        <label class="dict-field">Palavra ou expressão
+          <input id="dict-term" type="text" autocomplete="off" placeholder="Seleciona no texto ou digita aqui"></label>
+        <label class="dict-field">Categoria
+          <select id="dict-cat">${L.categories.filter(c => c.type !== 'texts').map(c =>
+            `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select></label>
+        <label class="dict-field">Tradução (PT) *
+          <input id="dict-meaning" type="text" autocomplete="off" required
+            placeholder="tradução obrigatória"></label>
+        <label class="dict-field">Exemplo (opcional)
+          <input id="dict-example" type="text" autocomplete="off" placeholder="frase de exemplo"></label>
+        <label class="dict-field">Estado
+          <select id="dict-state">
+            <option value="learning">Palavra p/ aprender</option>
+            <option value="learned">Palavra aprendida</option>
+          </select></label>
+        <div class="dict-actions">
+          <button id="sel-add-dict" type="button">${ICON.plus} Salvar no dicionário</button>
+          <button id="dict-cancel" type="button">Cancelar</button>
+        </div>
         <span class="dt-msg" id="sel-msg" role="status"></span>
       </div>
     </footer>
@@ -2939,6 +2973,7 @@ function showText() {
     speechSynthesis.addEventListener?.('voiceschanged', updateVoiceUI, { once: true });
     setTimeout(updateVoiceUI, 800);
   }
+  let syncMarkMode = null;
   const openPop = (btnId, popId, open = true) => {
     document.querySelectorAll('.foot-pop').forEach(x => x.hidden = true);
     document.querySelectorAll('.icon-btn[aria-expanded]').forEach(x => {
@@ -2950,6 +2985,7 @@ function showText() {
     btn.setAttribute('aria-expanded', String(open));
     btn.classList.toggle('on', open);
     if (popId === 'mark-pop') textMarkOpen = open;
+    if (syncMarkMode) syncMarkMode();
   };
   const pop = (btnId, popId) => document.getElementById(btnId).addEventListener('click', () => {
     const el = document.getElementById(popId);
@@ -2959,21 +2995,28 @@ function showText() {
   pop('dict-menu-btn', 'dict-pop');
   if (textMarkOpen) openPop('mark-menu-btn', 'mark-pop', true);
   const markHints = {
-    word: 'toca numa palavra do texto pra destacar; toca de novo pra tirar',
-    phrase: 'toca numa frase do texto pra destacar; toca de novo pra tirar',
-    paragraph: 'toca num parágrafo do texto pra destacar; toca de novo pra tirar'
+    word: 'Agora toca numa palavra do texto. Toca de novo na mesma palavra para remover.',
+    phrase: 'Agora toca numa frase do texto. Toca de novo na mesma frase para remover.',
+    paragraph: 'Agora toca num parágrafo do texto. Toca de novo no mesmo parágrafo para remover.'
   };
-  const syncMarkMode = () => {
+  syncMarkMode = () => {
     app.querySelectorAll('[data-mark-mode]').forEach(b => {
       const sel = b.dataset.markMode === textMarkMode;
       b.classList.toggle('sel', sel); b.setAttribute('aria-pressed', String(sel));
     });
     document.getElementById('mark-hint').textContent = markHints[textMarkMode];
     document.querySelector('.study-text')?.classList.toggle('marking', textMarkOpen);
+    app.querySelectorAll('[data-sentence]').forEach(el => {
+      if (textMarkOpen) { el.tabIndex = 0; el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', `Destacar ${{ word: 'palavra', phrase: 'frase', paragraph: 'parágrafo' }[textMarkMode]} desta frase`); }
+      else { el.removeAttribute('tabindex'); el.removeAttribute('role'); el.removeAttribute('aria-label'); }
+    });
   };
   app.querySelectorAll('[data-mark-mode]').forEach(b =>
     b.addEventListener('click', () => { textMarkMode = b.dataset.markMode; syncMarkMode(); }));
   syncMarkMode();
+  document.getElementById('mark-close').addEventListener('click', () =>
+    openPop('mark-menu-btn', 'mark-pop', false));
   app.querySelectorAll('[data-remove-highlight]').forEach(b =>
     b.addEventListener('click', () => {
       t.highlights = textHighlights(t).filter(h => h.id !== b.dataset.removeHighlight);
@@ -2985,15 +3028,40 @@ function showText() {
   /* seleção guardada: tocar num botão pode desfazer a seleção no celular */
   let lastSelection = '';
   const studyEl = document.querySelector('.study-text');
-  document.addEventListener('selectionchange', () => {
+  const syncSelectionUI = () => {
+    const preview = document.getElementById('selected-preview');
+    if (preview) preview.textContent = lastSelection
+      ? `Selecionado: “${lastSelection}”` : 'Nenhuma seleção ainda.';
+    const term = document.getElementById('dict-term');
+    if (term && lastSelection && document.activeElement !== term) term.value = lastSelection;
+    const msg = document.getElementById('sel-msg');
+    if (msg && lastSelection) {
+      const hit = findVocab(L, lastSelection);
+      msg.textContent = hit
+        ? `“${lastSelection}” já está em ${hit.cat.title}; salvar atualiza sem duplicar.` : '';
+    }
+  };
+  if (window.__lexicoSelectionHandler)
+    document.removeEventListener('selectionchange', window.__lexicoSelectionHandler);
+  window.__lexicoSelectionHandler = () => {
     const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && studyEl?.contains(sel.anchorNode))
-      lastSelection = sel.toString().trim();
-  });
-  const phrase = () => (window.getSelection()?.toString().trim() || lastSelection || '');
+    if (sel && !sel.isCollapsed && studyEl?.contains(sel.anchorNode)) {
+      lastSelection = sel.toString().trim().replace(/\s+/g, ' ');
+      syncSelectionUI();
+    }
+  };
+  document.addEventListener('selectionchange', window.__lexicoSelectionHandler);
+  const phrase = () => (window.getSelection()?.toString().trim().replace(/\s+/g, ' ') || lastSelection || '');
+  const dictTerm = () => document.getElementById('dict-term')?.value.trim().replace(/\s+/g, ' ') || phrase();
   const needPhrase = () => {
-    const ph = phrase();
-    if (!ph) showToast('Seleciona uma palavra ou trecho do texto primeiro.');
+    const ph = dictTerm();
+    if (!ph) {
+      openPop('dict-menu-btn', 'dict-pop', true);
+      document.getElementById('sel-msg').textContent =
+        'Seleciona uma palavra ou expressão no texto, ou digita no campo acima.';
+      document.getElementById('dict-term').focus();
+      showToast('Seleciona uma palavra ou trecho do texto primeiro.');
+    }
     return ph;
   };
   const chosenCat = () => L.categories.find(c => c.id === document.getElementById('dict-cat').value);
@@ -3012,42 +3080,66 @@ function showText() {
   };
   const addToDict = (ph, learned) => {
     const meaning = document.getElementById('dict-meaning')?.value.trim() || '';
+    const example = document.getElementById('dict-example')?.value.trim() || '';
     let hit = findVocab(L, ph);
     if (!hit) {
       const cat = chosenCat();
       const item = { id: Core.stableId('item', lang, cat.id, ph), term: ph,
-        meaning, sentence: '',
+        meaning, sentence: example,
         anki: false, learned, favorite: false, tags: [], fromText: t.title };
       (cat.items = cat.items || []).push(item);
-      hit = { cat, item };
+      hit = { cat, item, created: true };
     } else {
       hit.item.learned = learned;
       if (meaning) hit.item.meaning = meaning;
+      if (example) hit.item.sentence = example;
+      hit.created = false;
     }
     return hit;
   };
-  document.getElementById('sel-unknown').addEventListener('click', () => {
-    const ph = needPhrase(); if (!ph || !requireTranslation(ph)) return;
-    t.newWords = [...new Set([...(t.newWords || []), ph])];
-    addToDict(ph, false); saveLocal(); showText();
-    showToast(`“${ph}” adicionada com tradução.`);
+  const openAddDict = () => {
+    const selected = phrase();
+    if (selected) lastSelection = selected;
+    openPop('dict-menu-btn', 'dict-pop', true);
+    syncSelectionUI();
+    const term = document.getElementById('dict-term');
+    if (selected) term.value = selected;
+    const hit = selected ? findVocab(L, selected) : null;
+    if (hit) {
+      document.getElementById('dict-cat').value = hit.cat.id;
+      document.getElementById('dict-state').value = hit.item.learned ? 'learned' : 'learning';
+      if (meaningOf(L, selected)) document.getElementById('dict-meaning').value = meaningOf(L, selected);
+    }
+    (selected ? document.getElementById('dict-meaning') : term).focus();
+  };
+  document.getElementById('open-add-dict').addEventListener('click', openAddDict);
+  document.getElementById('dict-menu-btn').addEventListener('click', () => {
+    if (!document.getElementById('dict-pop').hidden) openAddDict();
   });
-  document.getElementById('sel-known').addEventListener('click', () => {
-    const ph = needPhrase(); if (!ph || !requireTranslation(ph)) return;
-    addToDict(ph, true);
-    t.userMarks = (t.userMarks || []).filter(m => m.toLowerCase() !== ph.toLowerCase());
-    t.highlights = textHighlights(t).filter(h =>
-      !(h.kind === 'word' && normMark(h.text) === normMark(ph)));
-    saveLocal(); showText();
+  document.getElementById('dict-cancel').addEventListener('click', () =>
+    openPop('dict-menu-btn', 'dict-pop', false));
+  document.getElementById('dict-term').addEventListener('input', e => {
+    lastSelection = e.target.value.trim();
+    const hit = lastSelection ? findVocab(L, lastSelection) : null;
+    document.getElementById('sel-msg').textContent = hit
+      ? `“${lastSelection}” já está em ${hit.cat.title}; salvar atualiza sem duplicar.` : '';
   });
   document.getElementById('sel-add-dict').addEventListener('click', () => {
     const ph = needPhrase(); if (!ph || !requireTranslation(ph)) return;
-    const hit = addToDict(ph, isLearned(ph));
-    if (!hit.item.learned)
+    const learned = document.getElementById('dict-state').value === 'learned';
+    const hit = addToDict(ph, learned);
+    if (learned) {
       t.newWords = [...new Set([...(t.newWords || []), ph])];
+      t.userMarks = (t.userMarks || []).filter(m => normMark(m) !== normMark(ph));
+      t.highlights = textHighlights(t).filter(h =>
+        !(h.kind === 'word' && normMark(h.text) === normMark(ph)));
+    } else {
+      t.newWords = [...new Set([...(t.newWords || []), ph])];
+    }
     saveLocal();
     showText();
-    showToast(`“${ph}” em ${hit.cat.title} ✓`);
+    showToast(hit.created ? `“${ph}” adicionada em ${hit.cat.title} ✓`
+      : `“${ph}” atualizada em ${hit.cat.title}, sem duplicar ✓`);
   });
   document.getElementById('mark-btn').addEventListener('click', () => {
     const ph = needPhrase(); if (!ph) return;
@@ -3064,7 +3156,8 @@ function showText() {
     }
     showText();
   });
-  /* toque no texto: com Destacar aberto, destaca; senão, ouve a frase */
+  /* Toque no texto nunca toca áudio nem seleciona tudo. Áudio só no player.
+     Com Destacar aberto, um toque curto destaca; arrastar para selecionar não dispara. */
   const wordAtPoint = event => {
     let node = null, offset = 0;
     if (document.caretRangeFromPoint) {
@@ -3074,7 +3167,24 @@ function showText() {
       const pos = document.caretPositionFromPoint(event.clientX, event.clientY);
       if (pos) { node = pos.offsetNode; offset = pos.offset; }
     }
-    if (!node || node.nodeType !== 3) return '';
+    if (!node || node.nodeType !== 3) {
+      const sentenceEl = event.target.closest?.('[data-sentence]');
+      if (!sentenceEl) return '';
+      const walker = document.createTreeWalker(sentenceEl, NodeFilter.SHOW_TEXT);
+      let textNode;
+      while ((textNode = walker.nextNode())) {
+        for (const match of textNode.textContent.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) {
+          const range = document.createRange();
+          range.setStart(textNode, match.index);
+          range.setEnd(textNode, match.index + match[0].length);
+          const rect = range.getBoundingClientRect();
+          if (event.clientX >= rect.left && event.clientX <= rect.right &&
+              event.clientY >= rect.top && event.clientY <= rect.bottom)
+            return match[0].replace(/^['’-]+|['’-]+$/g, '');
+        }
+      }
+      return '';
+    }
     const text = node.textContent;
     const isWordChar = ch => /[\p{L}\p{N}'’-]/u.test(ch || '');
     let start = offset, end = offset;
@@ -3082,9 +3192,17 @@ function showText() {
     while (end < text.length && isWordChar(text[end])) end++;
     return text.slice(start, end).replace(/^['’-]+|['’-]+$/g, '');
   };
+  let pointerStart = null;
+  studyEl?.addEventListener('pointerdown', event => {
+    pointerStart = { x: event.clientX, y: event.clientY };
+  });
   app.querySelectorAll('[data-sentence]').forEach(el => {
     el.addEventListener('click', event => {
-      if (!textMarkOpen) { speakFrom(t, Number(el.dataset.sentence)); return; }
+      if (!textMarkOpen) return;
+      if (pointerStart && Math.hypot(event.clientX - pointerStart.x,
+          event.clientY - pointerStart.y) > 8) return;
+      const selected = window.getSelection()?.toString().trim() || '';
+      if (selected && selected.split(/\s+/).length > 1 && textMarkMode === 'word') return;
       const paraIdx = Number(el.dataset.para);
       if (textMarkMode === 'word') {
         const word = wordAtPoint(event) || phrase().split(/\s+/)[0] || '';
@@ -3101,7 +3219,7 @@ function showText() {
     el.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      if (!textMarkOpen) { speakFrom(t, Number(el.dataset.sentence)); return; }
+      if (!textMarkOpen) return;
       const paraIdx = Number(el.dataset.para);
       if (textMarkMode === 'paragraph')
         toggleTextHighlight(t, 'paragraph', paras[paraIdx], paraIdx);
@@ -3412,9 +3530,9 @@ function showTextForm(t) {
   formShell(editing ? 'Editar texto' : 'Novo texto com áudio', 'voltar', `
     ${field('Título *', `<input name="title" required autocomplete="off" value="${esc(t?.title || '')}">`)}
     ${field('Texto *', `<textarea name="text" rows="8" required>${esc(t?.text || '')}</textarea>`,
-      'O áudio é a leitura deste texto pelo aparelho.')}
-    ${field('Palavras novas', `<textarea name="newWords" rows="3">${esc((t?.newWords || []).join('\n'))}</textarea>`,
-      'Uma por linha (ou separadas por vírgula). Ficam grifadas no texto.')}
+      'Separa parágrafos com uma linha em branco. O texto novo abre no mesmo padrão do texto que já vem no app: título, parágrafos, Palavra p/ aprender, Palavra aprendida, destaques e player.')}
+    ${field('Palavra p/ aprender', `<textarea name="newWords" rows="3">${esc((t?.newWords || []).join('\n'))}</textarea>`,
+      'Uma por linha (ou separadas por vírgula). Ficam grifadas no texto e aparecem em Palavra p/ aprender.')}
     <label class="f-check"><input type="checkbox" name="anki" ${t?.anki ? 'checked' : ''}>
       <span>Está no Anki</span></label>
     <label class="f-check"><input type="checkbox" name="studied" ${t?.studied ? 'checked' : ''}>
@@ -3426,14 +3544,24 @@ function showTextForm(t) {
   form.addEventListener('submit', ev => {
     ev.preventDefault();
     const fd = new FormData(form);
-    const title = String(fd.get('title') || '').trim();
-    const text = String(fd.get('text') || '').trim();
+    const title = String(fd.get('title') || '').trim().replace(/\s+/g, ' ');
+    const text = Core.normalizeStudyText(fd.get('text') || '');
     if (!title || !text) return formError('Preenche pelo menos o título e o texto.', ['title', 'text']);
     const data = { title, text, newWords: linesOf(String(fd.get('newWords') || '')),
-      anki: fd.get('anki') === 'on', studied: fd.get('studied') === 'on' };
+      anki: fd.get('anki') === 'on', studied: fd.get('studied') === 'on',
+      highlights: editing ? (t.highlights || []) : [], userMarks: editing ? (t.userMarks || []) : [] };
+    const paras = paragraphsOf(text);
+    data.highlights = data.highlights.flatMap(h => {
+      if (h.kind === 'paragraph') {
+        const paraIdx = paras.findIndex(p => normMark(p) === normMark(h.text));
+        return paraIdx >= 0 ? [{ ...h, text: paras[paraIdx], paraIdx }] : [];
+      }
+      return normMark(text).includes(normMark(h.text)) ? [h] : [];
+    });
     const L = DATA.languages[lang];
     if (editing) Object.assign(t, data);
     else { data.id = Core.stableId('text', lang, 'texto-com-audio', title); L.texts.push(data); textIndex = L.texts.length - 1; }
+    Core.normalizeTextRecord(editing ? t : data);
     ensureData(DATA); ensureTextVocab(); saveLocal();
     showText();
   });
