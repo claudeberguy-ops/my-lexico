@@ -18,17 +18,24 @@
   }
   const stableId = (kind, lang, category, label) =>
     `${kind}-${lang}-${category || 'text'}-${hash(`${lang}|${category || ''}|${fold(label).trim()}`)}`;
-  function normalizeStudyText(value) {
-    return String(value ?? '').replace(/\r\n?/g, '\n')
-      .split(/\n[ \t]*\n+/)
+  function normalizeStudyText(value, lang) {
+    const raw = String(value ?? '').replace(/\r\n?/g, '\n');
+    if (lang === 'ja') {
+      /* japonês: Enter simples já separa parágrafo (linha em branco também);
+         não juntar com espaço, que quebraria o texto e o parágrafo */
+      return raw.split(/\n+/)
+        .map(para => para.replace(/[ \t]+/g, ' ').trim())
+        .filter(Boolean).join('\n\n');
+    }
+    return raw.split(/\n[ \t]*\n+/)
       .map(para => para.replace(/\n/g, ' ').replace(/[ \t]+/g, ' ')
         .replace(/\s+([,.;:!?%])/g, '$1').trim())
       .filter(Boolean).join('\n\n');
   }
-  function normalizeTextRecord(text) {
+  function normalizeTextRecord(text, lang) {
     if (!text || typeof text !== 'object') return text;
     text.title = String(text.title || '').trim().replace(/\s+/g, ' ');
-    text.text = normalizeStudyText(text.text);
+    text.text = normalizeStudyText(text.text, lang);
     text.newWords = Array.isArray(text.newWords)
       ? [...new Set(text.newWords.map(w => String(w).trim()).filter(Boolean))] : [];
     text.userMarks = Array.isArray(text.userMarks)
@@ -58,7 +65,7 @@
         }
       }
       for (const text of language.texts || []) {
-        normalizeTextRecord(text);
+        normalizeTextRecord(text, lk);
         if (!text.id || used.has(text.id)) text.id = stableId('text', lk, 'texto-com-audio', text.title || 'texto');
         let base = text.id, suffix = 2;
         while (used.has(text.id)) text.id = `${base}-${suffix++}`;
@@ -242,7 +249,196 @@
     if (grade === 'easy') return Math.round(base * 1.6);
     return base;
   };
+
+  /* v9.3.0: a base publicada nasce vazia. Quem abriu versões anteriores
+     pode ter o seed antigo salvo localmente; a migração remove somente
+     registros cujo conteúdo substancial é exatamente o seed conhecido.
+     Estado (aprendido/favorito/Anki/etiquetas/destaques/estudado) não
+     conta como edição substancial. Se a pessoa editou significado,
+     definição, exemplo, título, texto, palavras do texto ou outro campo
+     de conteúdo, o registro fica. Importar backup antigo depois é uma
+     escolha deliberada: o app marca a migração como feita e não apaga. */
+  const SEED_MIGRATION = 'empty-base-v9.3.0';
+  const SEED_TEXT_TITLE = 'Welcome to the Realm — Sorcery: Contested Realm';
+  const SEED_NEW_WORDS = ['realm', 'nerve', 'hand-painted art', 'kitchen table',
+    'lies', 'supremacy', 'roles', 'variety', 'Atlas'];
+  const cleanField = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+  const cleanList = value => Array.isArray(value) ? value.map(cleanField) : [];
+  function canonicalSeedItem(categoryId, item) {
+    return {
+      categoryId,
+      term: cleanField(item?.term),
+      reading: cleanField(item?.reading),
+      type: cleanField(item?.type),
+      pronunciation: cleanField(item?.pronunciation),
+      meaning: cleanField(item?.meaning),
+      definition: cleanField(item?.definition),
+      sentence: cleanField(item?.sentence),
+      sentenceTranslation: cleanField(item?.sentenceTranslation),
+      sentenceMeaning: cleanField(item?.sentenceMeaning),
+      headword: cleanField(item?.headword),
+      base: cleanField(item?.base),
+      fromText: cleanField(item?.fromText),
+      note: cleanField(item?.note),
+      collocations: cleanList(item?.collocations),
+      chunks: cleanList(item?.chunks),
+    };
+  }
+  function canonicalSeedText(text) {
+    return {
+      title: cleanField(text?.title),
+      text: normalizeStudyText(text?.text, 'en'),
+      newWords: cleanList(text?.newWords),
+    };
+  }
+  const seedFingerprint = value => hash(JSON.stringify(value));
+  /* Impressões digitais do conteúdo seed publicado até a v9.2.0.
+     Categoria + termo/título precisam bater e o conteúdo inteiro também. */
+  const LEGACY_SEED_ITEM_FINGERPRINTS = {
+    'palavras-soltas|atlas': '1j507y8my3ez',
+    'palavras-soltas|lies': '16xrnfaa4eo8d',
+    'palavras-soltas|nerve': '134nkueqt68y4',
+    'palavras-soltas|realm': '11e393cwsdssc',
+    'palavras-soltas|roles': 'hteuho1016x0w',
+    'palavras-soltas|supremacy': '1nzl2u51jb5vtp',
+    'palavras-soltas|variety': '1fiq6h51va0cq1',
+    'collocations|hand-painted art': '1djespf1yoxs1e',
+    'collocations|kitchen table': 'bj04ip1tvgixw',
+  };
+  const LEGACY_SEED_TEXT_FINGERPRINT = 'zykvd6n5wopr';
+  function isLegacySeedItem(categoryId, item) {
+    const key = `${categoryId}|${fold(item?.term).trim()}`;
+    const expected = LEGACY_SEED_ITEM_FINGERPRINTS[key];
+    return !!expected && seedFingerprint(canonicalSeedItem(categoryId, item)) === expected;
+  }
+  function isLegacySeedPlaceholder(categoryId, item) {
+    return categoryId === 'palavras-soltas' &&
+      cleanField(item?.fromText) === SEED_TEXT_TITLE &&
+      SEED_NEW_WORDS.some(word => fold(word) === fold(item?.term).trim()) &&
+      cleanField(item?.meaning) === '(significado a preencher)' &&
+      !cleanField(item?.definition) && !cleanField(item?.sentence) &&
+      !cleanField(item?.note) && !cleanList(item?.collocations).length &&
+      !cleanList(item?.chunks).length;
+  }
+  function isLegacySeedText(text) {
+    return cleanField(text?.title) === SEED_TEXT_TITLE &&
+      seedFingerprint(canonicalSeedText(text)) === LEGACY_SEED_TEXT_FINGERPRINT;
+  }
+  function removeLegacySeed(input) {
+    const data = ensureIds(clone(input));
+    const removed = [];
+    const preservedEdited = [];
+    if (data.seedMigration === SEED_MIGRATION)
+      return { data, removed, preservedEdited, alreadyMigrated: true };
+    const english = data.languages?.en;
+    if (english) {
+      for (const category of english.categories || []) {
+        if (!Array.isArray(category.items)) continue;
+        category.items = category.items.filter(item => {
+          const seedKey = `${category.id}|${fold(item.term).trim()}`;
+          const looksLikeSeed = !!LEGACY_SEED_ITEM_FINGERPRINTS[seedKey] ||
+            (cleanField(item.fromText) === SEED_TEXT_TITLE &&
+              SEED_NEW_WORDS.some(word => fold(word) === fold(item.term).trim()));
+          if (isLegacySeedItem(category.id, item) ||
+              isLegacySeedPlaceholder(category.id, item)) {
+            removed.push({ kind: 'item', lang: 'en', categoryId: category.id,
+              id: item.id, label: item.term });
+            return false;
+          }
+          if (looksLikeSeed)
+            preservedEdited.push({ kind: 'item', lang: 'en', categoryId: category.id,
+              id: item.id, label: item.term });
+          return true;
+        });
+      }
+      english.texts = (english.texts || []).filter(text => {
+        if (isLegacySeedText(text)) {
+          removed.push({ kind: 'text', lang: 'en', categoryId: 'texto-com-audio',
+            id: text.id, label: text.title });
+          return false;
+        }
+        if (cleanField(text.title) === SEED_TEXT_TITLE)
+          preservedEdited.push({ kind: 'text', lang: 'en',
+            categoryId: 'texto-com-audio', id: text.id, label: text.title });
+        return true;
+      });
+    }
+    data.seedMigration = SEED_MIGRATION;
+    return { data: ensureIds(data), removed, preservedEdited, alreadyMigrated: false };
+  }
+
+  /* Histórico/heatmap: contagens puras, testáveis sem DOM. */
+  const ACTIVITY_TYPES = ['added', 'edited', 'learned', 'reviewed', 'text-studied', 'removed'];
+  function sanitizeActivity(value) {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    return value.filter(event => event && typeof event === 'object')
+      .map(event => ({
+        id: String(event.id || '').slice(0, 120),
+        at: typeof event.at === 'string' && !Number.isNaN(Date.parse(event.at)) ? event.at : null,
+        day: /^\d{4}-\d{2}-\d{2}$/.test(event.day || '') ? event.day : null,
+        type: ACTIVITY_TYPES.includes(event.type) ? event.type : 'edited',
+        lang: LANGS.includes(event.lang) ? event.lang : '',
+        categoryId: String(event.categoryId || '').slice(0, 100),
+        itemId: String(event.itemId || '').slice(0, 200),
+        label: String(event.label || '').slice(0, 300),
+        detail: String(event.detail || '').slice(0, 300),
+        study: !!event.study,
+        migrated: !!event.migrated,
+      }))
+      .filter(event => {
+        if (!event.id || seen.has(event.id) || (!event.at && !event.day)) return false;
+        seen.add(event.id);
+        return true;
+      })
+      .sort((a, b) => String(b.at || `${b.day}T12:00:00`)
+        .localeCompare(String(a.at || `${a.day}T12:00:00`)))
+      .slice(0, 5000);
+  }
+  function studyCountsByDay(activity, legacyCounts = {}) {
+    const counts = {};
+    for (const [day, value] of Object.entries(legacyCounts || {})) {
+      const n = Number(value);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(n) && n > 0)
+        counts[day] = Math.round(n);
+    }
+    for (const event of sanitizeActivity(activity)) {
+      if (!event.study) continue;
+      const day = event.day || String(event.at || '').slice(0, 10);
+      if (day) counts[day] = (counts[day] || 0) + 1;
+    }
+    return counts;
+  }
+  const dayKeyOf = date =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  function heatmapStats(counts, today = new Date()) {
+    const days = Object.keys(counts || {}).filter(day => counts[day] > 0).sort();
+    const totalDays = days.length;
+    const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (!counts[dayKeyOf(cursor)]) cursor.setDate(cursor.getDate() - 1);
+    let currentStreak = 0;
+    while (counts[dayKeyOf(cursor)] > 0) {
+      currentStreak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    let longestStreak = 0;
+    if (days.length) {
+      const start = new Date(`${days[0]}T12:00:00`);
+      const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+      let run = 0;
+      /* teto de segurança: pouco mais de 20 anos de dias */
+      for (let i = 0; i < 8000 && start <= end; i++) {
+        run = counts[dayKeyOf(start)] > 0 ? run + 1 : 0;
+        longestStreak = Math.max(longestStreak, run);
+        start.setDate(start.getDate() + 1);
+      }
+    }
+    return { totalDays, currentStreak, longestStreak };
+  }
   root.LexicoCore = { LANGS, clone, fold, hash, stableId, normalizeStudyText, normalizeTextRecord, ensureIds, validateData,
-    validData, indexData, compareData, mergeData, editDistance, searchScore, reviewInterval };
+    validData, indexData, compareData, mergeData, editDistance, searchScore, reviewInterval,
+    SEED_MIGRATION, SEED_TEXT_TITLE, canonicalSeedItem, canonicalSeedText, seedFingerprint,
+    isLegacySeedItem, isLegacySeedPlaceholder, isLegacySeedText, removeLegacySeed,
+    ACTIVITY_TYPES, sanitizeActivity, studyCountsByDay, heatmapStats };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.LexicoCore;
 })(typeof window !== 'undefined' ? window : globalThis);

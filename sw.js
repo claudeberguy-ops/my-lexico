@@ -1,6 +1,6 @@
-/* My Lexico service worker v9.2.0: rede com timeout, cache atômico por
+/* My Lexico service worker v9.3.0: rede com timeout, cache atômico por
    versão e ativação só quando a pessoa aceita atualizar. */
-const CACHE = 'my-lexico-v9.2.0';
+const CACHE = 'my-lexico-v9.3.0';
 const ASSETS = ['./', 'index.html', 'privacy.html', 'boot.js', 'style.css', 'core.js', 'drive-config.js',
   'app.js', 'anki.js', 'data.json', 'manifest.webmanifest', 'icon.svg',
   'icon-192.png', 'icon-512.png'];

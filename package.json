@@ -1,6 +1,6 @@
 {
   "name": "my-lexico",
-  "version": "9.2.0",
+  "version": "9.3.0",
   "private": true,
   "scripts": {
     "test": "node --check boot.js && node --check core.js && node --check drive-config.js && node --check app.js && node --check anki.js && node --check sw.js && node tests/core.test.js && node tests/static.test.js"

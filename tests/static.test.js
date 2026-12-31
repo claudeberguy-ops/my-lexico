@@ -11,7 +11,7 @@ const manifest = JSON.parse(read('manifest.webmanifest'));
 assert.equal(manifest.display, 'standalone');
 assert.ok(manifest.shortcuts.length >= 2);
 const sw = read('sw.js');
-assert.match(sw, /my-lexico-v9\.2\.0/);
+assert.match(sw, /my-lexico-v9\.3\.0/);
 assert.match(sw, /SKIP_WAITING/);
 const installBlock = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf("addEventListener('message'"));
 assert.ok(!installBlock.includes('skipWaiting'), 'service worker não ativa sozinho no install');
@@ -31,7 +31,7 @@ assert.match(privacy, /claudeberguy-ops\.github\.io\/my-lexico\/privacy\.html/);
 assert.match(driveConfig, /oauthStatus: 'production'/);
 assert.match(index, /api\.elevenlabs\.io/);
 const appJs = read('app.js');
-assert.match(appJs, /APP_VERSION = '9\.2\.0'/);
+assert.match(appJs, /APP_VERSION = '9\.3\.0'/);
 assert.match(appJs, /textMarkMode/);
 assert.match(appJs, /requireTranslation/);
 assert.match(appJs, /resetAllLocal/);
@@ -48,3 +48,32 @@ assert.ok(!appJs.includes("if (!textMarkOpen) { speakFrom(t, Number(el.dataset.s
   'clique no texto não toca áudio');
 assert.match(css, /\.user-phrase-mark\{[^}]*text-decoration:underline/);
 assert.match(css, /\.user-para-mark\{[^}]*text-decoration:underline/);
+
+/* v9.2.1: grid da categoria, rota info */
+assert.match(css, /\.cat-grid>\.detail\{grid-column:3/);
+assert.match(css, /\.cat-grid>\.letters\{grid-column:1/);
+assert.match(appJs, /#\/info\//);
+assert.match(appJs, /parts\[0\] === 'info'/);
+assert.match(css, /\.batch-check\[hidden\]\{display:none\}/);
+
+
+/* v9.3.0: base vazia, histórico/heatmap, Início e engrenagem */
+const published930 = JSON.parse(read('data.json'));
+assert.equal(published930.seedMigration, 'empty-base-v9.3.0');
+for (const lk of ['en', 'ja']) {
+  assert.equal(published930.languages[lk].texts.length, 0);
+  assert.equal(published930.languages[lk].categories
+    .reduce((sum, cat) => sum + (cat.items || []).length, 0), 0);
+}
+assert.match(appJs, /function showHistory/);
+assert.match(appJs, /parts\[0\] === 'history'/);
+assert.match(appJs, /heatmapHtml\(26\)/);
+assert.match(appJs, /Continuar estudando/);
+assert.match(appJs, /Palavra do dia/);
+assert.match(appJs, /settings-gear/);
+assert.match(appJs, /activity: activityList\(\)/);
+assert.match(appJs, /migrateLegacySeedOnce/);
+assert.ok(!appJs.includes('cover-settings'), 'sem duplicação de Configurações no rodapé');
+assert.match(css, /\.heat-cell\.level-3/);
+assert.match(css, /\.history-row/);
+assert.match(css, /\.settings-gear/);

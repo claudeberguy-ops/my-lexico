@@ -13,6 +13,8 @@
   "shortcuts": [
     { "name": "Revisão do dia", "short_name": "Revisão", "url": "./#/review",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Histórico", "short_name": "Histórico", "url": "./#/history",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Buscar", "short_name": "Buscar", "url": "./#/search",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Configurações", "short_name": "Configurações", "url": "./#/settings",

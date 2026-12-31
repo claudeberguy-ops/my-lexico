@@ -9,156 +9,13 @@
         },
         {
           "id": "palavras-soltas",
-          "items": [
-            {
-              "anki": false,
-              "collocations": [
-                "from their Atlas",
-                "Atlas cards"
-              ],
-              "meaning": "Atlas (no jogo: o mapa/livro a partir do qual o mundo é moldado)",
-              "sentence": "They shape the world from their Atlas.",
-              "term": "Atlas",
-              "type": "noun",
-              "pronunciation": "/ˈætləs/",
-              "definition": "a book of maps; in the game, the book from which the world is shaped",
-              "sentenceTranslation": "Eles moldam o mundo a partir do Atlas deles.",
-              "chunks": []
-            },
-            {
-              "anki": false,
-              "collocations": [
-                "beneath the surface lies",
-                "lies ahead"
-              ],
-              "meaning": "encontra-se, está (verbo lie neste texto; não é \"mentiras\")",
-              "sentence": "A deep game lies beneath the simple rules.",
-              "term": "lies",
-              "type": "verb",
-              "pronunciation": "/laɪz/",
-              "definition": "is located or situated somewhere",
-              "sentenceTranslation": "Um jogo profundo se encontra sob as regras simples.",
-              "chunks": [
-                "lies ahead"
-              ]
-            },
-            {
-              "anki": false,
-              "collocations": [
-                "tactical nerve",
-                "lose your nerve"
-              ],
-              "meaning": "coragem, sangue-frio (neste texto; também = nervo)",
-              "sentence": "It takes nerve to attack first.",
-              "term": "nerve",
-              "type": "noun",
-              "pronunciation": "/nɜːv/",
-              "definition": "courage and confidence in a difficult situation",
-              "sentenceTranslation": "É preciso coragem para atacar primeiro.",
-              "chunks": [
-                "lose your nerve"
-              ]
-            },
-            {
-              "anki": false,
-              "collocations": [
-                "contested realm",
-                "fantasy realm"
-              ],
-              "meaning": "reino",
-              "sentence": "The king rules the realm.",
-              "term": "realm",
-              "type": "noun",
-              "pronunciation": "/relm/",
-              "definition": "a kingdom, or an area of activity or interest",
-              "sentenceTranslation": "O rei governa o reino.",
-              "chunks": []
-            },
-            {
-              "anki": false,
-              "collocations": [
-                "take the role of",
-                "play a role"
-              ],
-              "meaning": "papéis, funções",
-              "sentence": "Players take the roles of heroes.",
-              "term": "roles",
-              "type": "noun",
-              "pronunciation": "/rəʊlz/",
-              "definition": "the parts or functions that people have",
-              "sentenceTranslation": "Os jogadores assumem os papéis de heróis.",
-              "chunks": [
-                "take the role of"
-              ]
-            },
-            {
-              "anki": false,
-              "collocations": [
-                "tactical supremacy",
-                "battle for supremacy"
-              ],
-              "meaning": "supremacia",
-              "sentence": "They fight for supremacy.",
-              "term": "supremacy",
-              "type": "noun",
-              "pronunciation": "/suːˈpreməsi/",
-              "definition": "the state of being the most powerful",
-              "sentenceTranslation": "Eles lutam pela supremacia.",
-              "chunks": [
-                "battle for supremacy"
-              ]
-            },
-            {
-              "anki": false,
-              "collocations": [
-                "a variety of",
-                "wide variety"
-              ],
-              "meaning": "variedade",
-              "sentence": "There is a variety of cards.",
-              "term": "variety",
-              "type": "noun",
-              "pronunciation": "/vəˈraɪəti/",
-              "definition": "a number of different things",
-              "sentenceTranslation": "Há uma variedade de cartas.",
-              "chunks": [
-                "a variety of"
-              ]
-            }
-          ],
+          "items": [],
           "title": "Palavras soltas",
           "type": "words"
         },
         {
           "id": "collocations",
-          "items": [
-            {
-              "anki": false,
-              "collocations": [],
-              "meaning": "arte pintada à mão",
-              "sentence": "I love hand-painted art.",
-              "term": "hand-painted art",
-              "type": "noun phrase",
-              "pronunciation": "/hænd ˈpeɪntɪd ɑːt/",
-              "definition": "art painted by hand, not by computer",
-              "sentenceTranslation": "Eu amo arte pintada à mão.",
-              "chunks": [],
-              "headword": "hand"
-            },
-            {
-              "anki": false,
-              "collocations": [],
-              "meaning": "mesa da cozinha (no texto: espírito casual de jogar em casa)",
-              "sentence": "We play cards at the kitchen table.",
-              "term": "kitchen table",
-              "type": "noun phrase",
-              "pronunciation": "/ˈkɪtʃɪn ˈteɪbl/",
-              "definition": "a table in a kitchen, used for eating and playing games at home",
-              "sentenceTranslation": "Jogamos cartas na mesa da cozinha.",
-              "chunks": [],
-              "headword": "kitchen"
-            }
-          ],
+          "items": [],
           "title": "Collocations",
           "type": "words"
         },
@@ -183,25 +40,7 @@
       ],
       "label": "Inglês",
       "speechLang": "en-US",
-      "texts": [
-        {
-          "anki": false,
-          "newWords": [
-            "realm",
-            "nerve",
-            "hand-painted art",
-            "kitchen table",
-            "lies",
-            "supremacy",
-            "roles",
-            "variety",
-            "Atlas"
-          ],
-          "text": "Sorcery: Contested Realm is an old school fantasy card game for players with a rich imagination, tactical nerve, and an appreciation for hand-painted art. Beneath our kitchen table sensibilities lies a deep, complex and engaging gameplay experience. Pulling from a diverse range of cards and settings, each game is as much a narrative experience you can share with friends, as it is a battle for tactical supremacy. Two players take the roles of Avatars, assemble their own decks, and then cast a variety of elemental spells, summon powerful minions, and shape the world around them from their Atlas to grow their domain and destroy their enemy.",
-          "title": "Welcome to the Realm — Sorcery: Contested Realm",
-          "studied": false
-        }
-      ]
+      "texts": []
     },
     "ja": {
       "categories": [
@@ -239,5 +78,7 @@
       "speechLang": "ja-JP",
       "texts": []
     }
-  }
+  },
+  "schemaVersion": 2,
+  "seedMigration": "empty-base-v9.3.0"
 }

@@ -12,9 +12,11 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
 2. O que eu peço para guardar vai para as **planilhas** — elas são o banco de dados:
    - **Inglês:** Índice · Texto com áudio · Palavras soltas · Collocations · Chunks · Phrasal verbs · Idioms (ordem alfabética A–Z)
    - **Japonês:** Índice · Texto com áudio · Hiragana · Katakana · Kanji · Expressões (ordem gojūon)
-3. O **site pega essas informações e exibe** nas telas. Nesta versão standalone,
-   os dados das planilhas ficam espelhados em [`data.json`](data.json) — quando
-   entrar palavra ou texto novo na planilha, o `data.json` é atualizado junto.
+3. O **site/app exibe a base de cada aparelho**. Desde a v9.3.0, o
+   [`data.json`](data.json) publicado nasce **vazio** em English e 日本語:
+   sem texto nem verbetes de exemplo. As planilhas pessoais continuam
+   existindo fora do app; inserções no site/APK ficam locais até a pessoa
+   exportar, compartilhar ou salvar no Drive.
 
 ## As telas (v9.0)
 
@@ -24,12 +26,13 @@ verbete, preto/cinza com um único acento âmbar, listas simples com
 divisórias finas e navegação inferior discreta. Sem cartões, pílulas,
 sombras ou capa colorida.
 
-- **Primeira tela:** data do dia, **My Lexico** em serifada grande,
-  contagem de itens com "hoje" em âmbar e os idiomas em lista
-  (**English** / **日本語 · Japonês**). **Abrir o dicionário** leva à
-  escolha de idioma, também em linhas editoriais.
-- **Menu:** índice editorial numerado de categorias com contagem;
-  busca e opções (backup/importar) no cabeçalho.
+- **Início:** página de estudo do dia — data, **My Lexico** em serifada,
+  engrenagem no topo direito, Continuar estudando, Hoje, Dias estudados
+  (heatmap âmbar), Palavra do dia da própria base, idiomas com contagem
+  e última atividade, Recentes e Estudo (Revisão de hoje · Progresso ·
+  Histórico).
+- **Menu English/日本語:** categorias em linhas editoriais com contagem;
+  busca e engrenagem de Configurações no cabeçalho, no topo direito.
 - **Categoria:** abas de texto para trocar de categoria, índice por
   letra, lista de palavras com bullets e verbete de dicionário
   (definição, significado, exemplo, collocations/chunks, estado no
@@ -59,7 +62,8 @@ Dá para escrever direto no site, sem mexer na planilha:
   Na primeira abertura o site carrega o `data.json`; depois, as inserções
   manuais têm prioridade e continuam lá ao fechar e reabrir. Atenção: é por
   aparelho/navegador — limpar os dados do navegador apaga as inserções.
-- **Exportar / Importar / Restaurar:** na tela do menu (a da bolinha), embaixo:
+- **Exportar / Importar / Restaurar:** em Configurações (engrenagem no
+  topo direito do Início e dos idiomas):
   - **Exportar data.json** baixa um arquivo com os dados atuais — é ele que
     se manda para a planilha/GitHub para sincronizar;
   - **Importar data.json** carrega um arquivo `data.json` (ex.: o atualizado
@@ -72,8 +76,8 @@ Dá para escrever direto no site, sem mexer na planilha:
     "Está no Anki: Sim" (Collocation/other vocabulary → Collocations,
     Idions → Idioms, Phansal Verbs → Phrasal verbs, Chunks → Chunks,
     Cardgame vocabulary → Palavras soltas, japonês por kana/kanji);
-  - **Restaurar original** descarta as inserções locais e volta aos dados do
-    `data.json` publicado.
+  - **Restaurar base vazia original** descarta as inserções locais e volta
+    ao `data.json` publicado vazio, com snapshot antes para desfazer.
 
 
 ## Estrutura
@@ -84,7 +88,7 @@ Dá para escrever direto no site, sem mexer na planilha:
 | `style.css`  | Visual de caderno (capas do dia, espiral, folhas, tabs), passada de folha, responsivo |
 | `app.js`     | Navegação, capa do dia (31 temas), player de áudio e inserção manual |
 | `anki.js`    | Importar .apkg (ZIP+zstd+SQLite próprios, sem CDN) e exportar .txt pro Anki |
-| `data.json`  | Dados vindos das planilhas (inglês e japonês)      |
+| `data.json`  | Estrutura publicada vazia EN/JP (sem exemplo)       |
 | `README.md`  | Este arquivo                                       |
 
 ## Como rodar localmente
@@ -110,7 +114,7 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v9.2.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v9.3.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
 
 ## Novidades da v8.0
 
@@ -167,11 +171,11 @@ Privacidade: https://claudeberguy-ops.github.io/my-lexico/privacy.html
 ### Privacidade da base publicada
 
 O repositório e o GitHub Pages são públicos nesta versão. Qualquer
-pessoa com o link pode ver o código e o `data.json` publicado.
-Inserções feitas só no aparelho ficam no armazenamento local e não
-sobem sozinhas. Backup/Drive só acontecem por ação da pessoa, ou
-pela sincronização automática se ela ligar essa opção depois de
-conectar a conta.
+pessoa com o link pode ver o código e o `data.json` publicado, que
+nasce vazio. Inserções e histórico feitos só no aparelho ficam no
+armazenamento local e não sobem sozinhos. Backup/Drive só acontecem
+por ação da pessoa, ou pela sincronização automática se ela ligar
+essa opção depois de conectar a conta.
 
 ### Testes
 
@@ -199,6 +203,13 @@ testes estáticos, validação JSON e varredura básica de segredos.
   snapshot/arquivo residual e sem apagar o backup remoto do Drive.
 
 
+## v9.2.1 — Correções do teste completo
+
+- Índice de letras/gojūon das categorias não sobrepõe o verbete ao rolar;
+  verbete com largura legível em celular, tablet e desktop.
+- Texto japonês preserva parágrafos (Enter simples separa parágrafo).
+- Voltar de Novidades/Ajuda/Privacidade retorna para Configurações.
+
 ## v9.2.0 — Texto com áudio intuitivo
 
 - Clicar no texto não seleciona tudo nem toca áudio; áudio só pelo player.
@@ -210,3 +221,20 @@ testes estáticos, validação JSON e varredura básica de segredos.
 - Controles **Destacar: Palavra | Frase | Parágrafo** com instrução clara.
 - Textos novos e antigos normalizados para o mesmo padrão de parágrafos,
   seções, destaques, ações e player do texto que já vem no app.
+
+
+## v9.3.0 — base vazia, estudo do dia e histórico
+
+- English e 日本語 começam vazios no site/APK; categorias permanecem.
+  A migração local remove só o exemplo antigo exatamente identificado e
+  preserva itens adicionados/editados substancialmente. Backup antigo
+  importado depois é restauração deliberada e não é apagado pela
+  migração.
+- Início editorial de estudo do dia: continuar, hoje, dias estudados,
+  palavra do dia da própria base, idiomas com última atividade,
+  recentes e Estudo.
+- Histórico por data com filtros, status em verbete/texto e heatmap de
+  dias estudados em âmbar, com sequências e detalhe ao tocar no dia.
+  Histórico é local e entra no backup completo/Drive.
+- Engrenagem de Configurações no topo direito do Início e de
+  English/日本語, fora da barra inferior.

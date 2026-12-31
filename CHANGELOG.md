@@ -3,6 +3,60 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v9.3.0 — 2026-12-30
+
+Todas as melhorias combinadas na noite de 2026-12-30, web e APK juntos,
+preservando o layout editorial aprovado.
+
+- **Base vazia**: `data.json` publicado nasce sem textos nem verbetes em
+  English e 日本語; categorias/estrutura permanecem. Quem já tinha o
+  exemplo antigo salvo no aparelho tem somente o seed exatamente
+  identificado removido (texto + 9 verbetes + placeholder derivado não
+  editado). Item adicionado pela pessoa ou seed editado de forma
+  substancial é preservado. Restaurar original volta à base vazia.
+  Importar backup antigo continua funcionando e não é apagado depois
+  pela migração automática, porque restaurar é escolha da pessoa.
+- **Início de estudo do dia**: data, engrenagem no topo direito,
+  Continuar estudando, Hoje (revisões vencendo, palavras p/ aprender,
+  Revisar agora), Dias estudados, Palavra do dia da própria base com
+  ouvir, English/日本語 com contagem e última atividade, Recentes e
+  área Estudo. Base vazia convida a adicionar a primeira palavra/texto.
+- **Histórico + status + heatmap**: Estudo com Revisão de hoje ·
+  Progresso · Histórico. Histórico por data (adicionado, editado,
+  aprendido, revisado, texto estudado, removido), filtros idioma/tipo e
+  toque para abrir verbete/texto existente. Status no verbete/texto com
+  p/ aprender/aprendida ou estudado/não estudado, criado/atualizado e
+  última revisão/próximo retorno quando houver. Calendário de dias
+  estudados em quadradinhos âmbar (vazio/claro/forte), toque no dia,
+  sequência atual, maior sequência e total. Conta revisar, aprender,
+  marcar texto estudado e adicionar palavra/texto; só abrir não conta.
+  Histórico local, incluído em backup completo/Drive/exportação/
+  importação, compatível com backups antigos e zerado no reset.
+  Dias antigos só entram se já havia revisão/progresso confiável.
+- **Configurações no lugar certo**: engrenagem consistente no canto
+  superior direito do Início e das telas English/日本語, acessível e
+  com voltar para a origem; fora da barra inferior e sem duplicação no
+  rodapé. Privacidade continua em Configurações/Sobre e no rodapé.
+- **Correções mantidas**: categoria sem índice sobrepondo verbete,
+  parágrafos japoneses preservados e voltar de Novidades/Ajuda/
+  Privacidade para Configurações.
+
+## v9.2.1 — 2026-12-30
+
+Correções das 3 falhas do teste completo no navegador, no site e no APK,
+sem redesign e sem alterar dados.
+
+- **Categoria sem sobreposição**: o grid da categoria ganhou colunas
+  explícitas (índice, lista, ferramentas em lote e verbete). O verbete não
+  cai mais na coluna estreita da lista nem fica escondido atrás do índice
+  de letras/gojūon ao rolar, em celular, tablet e desktop.
+- **Parágrafos em japonês**: texto japonês preserva parágrafos; Enter
+  simples separa parágrafo (linha em branco também), sem juntar com espaço.
+  Frases japonesas com 。！？ são reconhecidas pelo player/destaque.
+- **Voltar das páginas de informação**: Novidades, Ajuda e Privacidade
+  ganharam rota própria (`#/info/...`); voltar retorna para Configurações,
+  inclusive pelo voltar do navegador/Android e após recarregar/deep link.
+
 ## v9.2.0 — 2026-12-30
 
 Segunda lista manuscrita do Texto com áudio, sem redesign geral.
