@@ -4,19 +4,43 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '8.0.0';
+const APP_VERSION = '9.0.0';
+const SCHEMA_VERSION = 2;
+const Core = window.LexicoCore;
 let textIndex = 0;
 /* ---------- configurações e metadados (chaves separadas da base) ---------- */
 const SETTINGS_KEY = 'my-lexico-settings-v1';
 const META_KEY = 'my-lexico-meta-v1';
 const SETTINGS = Object.assign(
-  { theme: 'system', font: 'normal', reduceMotion: false, audioRate: 1, voice: '', reviewNew: 10 },
+  { theme: 'system', font: 'normal', reduceMotion: false, audioRate: 1, voice: '',
+    voiceEn: '', voiceJa: '', reviewNew: 10, reviewLimit: 30,
+    reminders: false, backupReminder: true, driveAuto: false, onboardingSeen: false },
   (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } })());
 const META = Object.assign(
-  { lastBackupAt: null, lastExportAt: null, lastChangeAt: null, recentSearches: [], review: {}, studyDays: {}, snapshot: null },
+  { lastBackupAt: null, lastExportAt: null, lastSharedAt: null, lastChangeAt: null,
+    recentSearches: [], review: {}, studyDays: {}, progressHistory: {}, snapshot: null,
+    snapshots: [], backupHistory: [], tombstones: [], reviewSession: null,
+    drive: { connected: false, account: '', lastUploadAt: null, lastDownloadAt: null,
+      lastRevision: null, lastHash: null, state: 'manual' }, lastError: null },
   (() => { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch { return {}; } })());
-function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); } catch {} applySettings(); }
-function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch {} }
+let storageErrorShown = false;
+function storageWrite(key, value) {
+  try { localStorage.setItem(key, value); return true; }
+  catch (error) {
+    META.lastError = { at: new Date().toISOString(), message: 'Não consegui salvar neste aparelho. Pode faltar espaço.' };
+    if (!storageErrorShown && document.body) {
+      storageErrorShown = true;
+      setTimeout(() => showToast('Não consegui salvar neste aparelho. Exporta um backup e libera espaço.'), 0);
+    }
+    return false;
+  }
+}
+function saveSettings() {
+  if (!SETTINGS.voiceEn && SETTINGS.voice) SETTINGS.voiceEn = SETTINGS.voice;
+  const ok = storageWrite(SETTINGS_KEY, JSON.stringify(SETTINGS));
+  applySettings(); return ok;
+}
+function saveMeta() { return storageWrite(META_KEY, JSON.stringify(META)); }
 function applySettings() {
   const dark = SETTINGS.theme === 'dark' ||
     (SETTINGS.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -30,17 +54,30 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   if (SETTINGS.theme === 'system') applySettings();
 });
 applySettings();
+function fullState() {
+  return { data: DATA ? JSON.parse(JSON.stringify(DATA)) : null,
+    settings: JSON.parse(JSON.stringify(SETTINGS)),
+    meta: JSON.parse(JSON.stringify({ ...META, snapshot: null, snapshots: [] })) };
+}
 function snapshotBase(reason) {
   if (!DATA) return;
-  META.snapshot = { at: new Date().toISOString(), reason, data: JSON.stringify(DATA) };
+  const snapshot = { at: new Date().toISOString(), reason, state: fullState(),
+    data: JSON.stringify(DATA) };
+  META.snapshot = snapshot;
+  META.snapshots = [snapshot, ...(META.snapshots || [])].slice(0, 3);
   saveMeta();
 }
 function restoreSnapshot() {
-  if (!META.snapshot?.data) return false;
+  const snapshot = META.snapshot;
+  if (!snapshot) return false;
   try {
-    const d = JSON.parse(META.snapshot.data);
+    const state = snapshot.state;
+    const d = state?.data || JSON.parse(snapshot.data);
     if (!validData(d)) return false;
-    DATA = d; ensureTextVocab(); saveLocal(); textIndex = 0;
+    DATA = ensureData(d);
+    if (state?.settings) Object.assign(SETTINGS, state.settings);
+    if (state?.meta) Object.assign(META, state.meta, { snapshot, snapshots: META.snapshots || [] });
+    ensureTextVocab(); saveSettings(); saveMeta(); saveLocal(); textIndex = 0;
     return true;
   } catch { return false; }
 }
@@ -78,6 +115,43 @@ function ransom(text, cls = '') {
   return `<span class="plain-title ${cls}">${esc(String(text ?? '').trim())}</span>`;
 }
 /* confirmação própria em papel pautado (sem confirm() nativo) + desfazer */
+function trapModal(back, done) {
+  const previousFocus = document.activeElement;
+  const focusables = () => [...back.querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && !el.hidden);
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); done(null); return; }
+    if (e.key !== 'Tab') return;
+    const items = focusables(); if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', onKey);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  };
+}
+function choiceDialog(html, choices) {
+  return new Promise(resolve => {
+    document.querySelector('.modal-back')?.remove();
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal-paper" role="dialog" aria-modal="true" aria-label="Escolher ação">
+      <div class="anki-preview-body">${html}</div>
+      <div class="modal-actions modal-choices">${choices.map(c =>
+        `<button data-choice="${esc(c.value)}" class="${c.primary ? 'modal-ok go' : 'modal-cancel'}">${esc(c.label)}</button>`).join('')}</div></div>`;
+    document.body.appendChild(back);
+    let release = () => {};
+    const done = value => { window.__lastChoiceFull = !!back.querySelector('#import-full')?.checked; back.remove(); release(); resolve(value); };
+    release = trapModal(back, done);
+    back.addEventListener('click', e => { if (e.target === back) done(null); });
+    back.querySelectorAll('[data-choice]').forEach(b =>
+      b.addEventListener('click', () => done(b.dataset.choice)));
+    back.querySelector('[data-choice]')?.focus();
+  });
+}
 function confirmDialog(message, okLabel = 'Apagar') {
   return new Promise(resolve => {
     document.querySelector('.modal-back')?.remove();
@@ -88,9 +162,9 @@ function confirmDialog(message, okLabel = 'Apagar') {
       <div class="modal-actions"><button class="modal-cancel">Cancelar</button>
       <button class="modal-ok danger">${esc(okLabel)}</button></div></div>`;
     document.body.appendChild(back);
-    const done = v => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
-    const onKey = e => { if (e.key === 'Escape') done(false); };
-    document.addEventListener('keydown', onKey);
+    let release = () => {};
+    const done = v => { back.remove(); release(); resolve(v === null ? false : v); };
+    release = trapModal(back, done);
     back.addEventListener('click', e => { if (e.target === back) done(false); });
     back.querySelector('.modal-cancel').addEventListener('click', () => done(false));
     back.querySelector('.modal-ok').addEventListener('click', () => done(true));
@@ -112,8 +186,14 @@ async function deleteWithUndo(message, applyDelete, rerender) {
   if (!await confirmDialog(message)) return false;
   snapshotBase('antes de apagar item');
   const snapshot = JSON.stringify(DATA);
-  applyDelete(); saveLocal(); rerender();
-  showToast('Apagado.', 'Desfazer', () => { DATA = JSON.parse(snapshot); saveLocal(); rerender(); });
+  const beforeMeta = JSON.stringify(META.tombstones || []);
+  const deleted = applyDelete();
+  for (const entry of [].concat(deleted || [])) if (entry) addTombstone(entry);
+  saveLocal(); rerender();
+  showToast('Apagado.', 'Desfazer', () => {
+    DATA = JSON.parse(snapshot); META.tombstones = JSON.parse(beforeMeta);
+    saveMeta(); saveLocal(); rerender();
+  });
   return true;
 }
 /* Esc fecha opções/painéis abertos */
@@ -132,61 +212,95 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- persistência (localStorage) ---------- */
-function validData(d) {
-  return !!(d && d.languages && ['en', 'ja'].every(k => {
-    const L = d.languages[k];
-    return L && Array.isArray(L.categories) && Array.isArray(L.texts) &&
-      L.categories.every(c => c && c.id && c.title && (c.type === 'texts' || Array.isArray(c.items)));
-  }));
+function validData(d) { return Core ? Core.validData(d) : false; }
+function validationErrors(d) { return Core ? Core.validateData(d) : ['Núcleo de dados não carregou.']; }
+function ensureData(d) {
+  if (!d) return d;
+  d.schemaVersion = SCHEMA_VERSION;
+  return Core ? Core.ensureIds(d) : d;
+}
+function tombstoneKeys() {
+  return new Set((META.tombstones || []).flatMap(t => [t.id, t.key].filter(Boolean)));
+}
+function addTombstone(entry) {
+  const item = entry.item || entry.text || entry;
+  const lk = entry.lang || lang || '';
+  const cat = entry.categoryId || entry.cat?.id || '';
+  const label = item.term || item.title || '';
+  if (!label && !item.id) return;
+  const tomb = { id: item.id || '', key: `${lk}|${cat}|${fold(label)}`,
+    label, lang: lk, categoryId: cat, at: new Date().toISOString() };
+  META.tombstones = [tomb, ...(META.tombstones || [])
+    .filter(t => t.id !== tomb.id && t.key !== tomb.key)].slice(0, 5000);
+  saveMeta();
+}
+function isTombstoned(lk, catId, entry) {
+  const keys = tombstoneKeys();
+  return keys.has(entry.id) || keys.has(`${lk}|${catId}|${fold(entry.term || entry.title || '')}`);
 }
 function loadLocal() {
   try {
     const raw = localStorage.getItem(LS_KEY);
     if (!raw) return null;
+    if (raw.length > 20 * 1024 * 1024) return null;
     const d = JSON.parse(raw);
-    return validData(d) ? d : null;
+    return validData(d) ? ensureData(d) : null;
   } catch { return null; }
 }
 let _lastSavedHash = null;
 function saveLocal() {
-  try {
-    const raw = JSON.stringify(DATA);
-    localStorage.setItem(LS_KEY, raw);
-    if (_lastSavedHash !== null && raw !== _lastSavedHash) {
-      META.lastChangeAt = new Date().toISOString(); saveMeta();
-    }
-    _lastSavedHash = raw;
-  } catch { /* aparelho sem espaço/permissão */ }
+  if (!DATA) return false;
+  ensureData(DATA);
+  const raw = JSON.stringify(DATA);
+  const ok = storageWrite(LS_KEY, raw);
+  if (ok && _lastSavedHash !== null && raw !== _lastSavedHash) {
+    META.lastChangeAt = new Date().toISOString(); saveMeta();
+    maybeAutoDrive();
+  }
+  if (ok) _lastSavedHash = raw;
+  return ok;
 }
-/* Mescla a base publicada nos dados do aparelho: campos novos do data.json
-   (tipo, pronúncia, definição, tradução, chunks) entram nos itens que já
-   existiam, sem apagar inserções/edições manuais do usuário. Sem isso, quem
-   abriu a v4 ficava preso nos dados antigos e não via as mudanças da v5. */
+/* Mescla campos novos publicados sem ressuscitar exclusões do aparelho. */
 function mergePublished(local, published) {
-  if (!local) return JSON.parse(JSON.stringify(published));
+  const pub = ensureData(JSON.parse(JSON.stringify(published)));
+  if (!local) {
+    for (const lk of ['en', 'ja']) {
+      const L = pub.languages[lk];
+      for (const c of L.categories) c.items = (c.items || []).filter(i => !isTombstoned(lk, c.id, i));
+      L.texts = (L.texts || []).filter(t => !isTombstoned(lk, 'texto-com-audio', t));
+    }
+    return pub;
+  }
+  const result = ensureData(local);
   for (const lk of ['en', 'ja']) {
-    const L = local.languages[lk], P = published.languages[lk];
+    const L = result.languages[lk], P = pub.languages[lk];
     if (!L || !P) continue;
     for (const pc of P.categories) {
-      const lc = L.categories.find(c => c.id === pc.id);
-      if (!lc || !Array.isArray(pc.items)) continue;
+      let lc = L.categories.find(c => c.id === pc.id);
+      if (!lc) { lc = JSON.parse(JSON.stringify(pc)); lc.items = []; L.categories.push(lc); }
+      if (!Array.isArray(pc.items)) continue;
       lc.items = lc.items || [];
       for (const pi of pc.items) {
-        const li = lc.items.find(i => i.term.toLowerCase() === pi.term.toLowerCase());
+        if (isTombstoned(lk, pc.id, pi)) continue;
+        const li = lc.items.find(i => i.id === pi.id) ||
+          lc.items.find(i => i.term.toLowerCase() === pi.term.toLowerCase());
         if (!li) { lc.items.push(JSON.parse(JSON.stringify(pi))); continue; }
         for (const [k, v] of Object.entries(pi))
-          if (li[k] === undefined || li[k] === '' || (Array.isArray(li[k]) && !li[k].length && Array.isArray(v) && v.length))
+          if (li[k] === undefined || li[k] === '' ||
+              (Array.isArray(li[k]) && !li[k].length && Array.isArray(v) && v.length))
             li[k] = JSON.parse(JSON.stringify(v));
       }
     }
     for (const pt of P.texts || []) {
-      const lt = (L.texts || []).find(t => t.title === pt.title);
+      if (isTombstoned(lk, 'texto-com-audio', pt)) continue;
+      const lt = (L.texts || []).find(t => t.id === pt.id) ||
+        (L.texts || []).find(t => t.title === pt.title);
       if (!lt) (L.texts = L.texts || []).push(JSON.parse(JSON.stringify(pt)));
       else for (const [k, v] of Object.entries(pt))
-        if (lt[k] === undefined) lt[k] = JSON.parse(JSON.stringify(v)); // studied/userMarks locais ficam
+        if (lt[k] === undefined) lt[k] = JSON.parse(JSON.stringify(v));
     }
   }
-  return local;
+  return ensureData(result);
 }
 /* Vocabulário do texto com áudio tem que existir nas categorias:
    palavra nova de um texto que ainda não está em nenhuma categoria entra
@@ -206,8 +320,11 @@ function ensureTextVocab() {
       if (lk === 'ja') catId = /[\u30a0-\u30ff]/.test(w) ? 'katakana'
         : /[\u4e00-\u9fff]/.test(w) ? (w.length > 1 ? 'expressoes' : 'kanji') : (w.length > 4 ? 'expressoes' : 'hiragana');
       const cat = L.categories.find(c => c.id === catId);
-      if (cat) (cat.items = cat.items || []).push(
-        { term: w, meaning: '(significado a preencher)', sentence: '', anki: false, learned: false, fromText: t.title });
+      if (cat && !isTombstoned(lk, catId, { term: w }))
+        (cat.items = cat.items || []).push(ensureData({ languages: { en: { categories: [], texts: [] }, ja: { categories: [], texts: [] } } }) &&
+          { id: Core.stableId('item', lk, catId, w), term: w,
+            meaning: '(significado a preencher)', sentence: '', anki: false,
+            learned: false, favorite: false, tags: [], fromText: t.title });
     }
   }
 }
@@ -219,67 +336,130 @@ function isLearned(term) {
 /* download que funciona no navegador E no APK: no WebView o clique num
    link blob: não baixa nada (sem DownloadListener), então no app quem
    salva em Downloads é a ponte AndroidLexico.saveFile */
-function downloadText(name, content, mime) {
-  try {
-    if (window.AndroidLexico?.saveTextFile) {
-      window.AndroidLexico.saveTextFile(name, content, mime);
-      return 'android';
-    }
-    if (window.AndroidLexico?.saveFile) {
-      window.AndroidLexico.saveFile(name, content);
-      return 'android';
-    }
-  } catch { /* cai pro download do navegador */ }
+const nativeCallbacks = new Map();
+let nativeSeq = 0;
+window.__lexicoNativeResult = (id, ok, message = '') => {
+  const pending = nativeCallbacks.get(Number(id));
+  if (!pending) return;
+  nativeCallbacks.delete(Number(id));
+  pending({ ok: !!ok, message: String(message || '') });
+};
+function nativeCall(method, args = []) {
+  return new Promise(resolve => {
+    const fn = window.AndroidLexico?.[method];
+    if (!fn) { resolve({ ok: false, message: 'Ponte Android indisponível.' }); return; }
+    const id = ++nativeSeq;
+    nativeCallbacks.set(id, resolve);
+    setTimeout(() => {
+      if (nativeCallbacks.delete(id)) resolve({ ok: false, message: 'O Android não confirmou a ação.' });
+    }, 120000);
+    try { fn.call(window.AndroidLexico, id, ...args); }
+    catch { nativeCallbacks.delete(id); resolve({ ok: false, message: 'A ponte Android falhou.' }); }
+  });
+}
+async function downloadText(name, content, mime) {
+  if (window.AndroidLexico?.saveTextFileV9)
+    return { ...(await nativeCall('saveTextFileV9', [name, content, mime])), where: 'android' };
+  if (window.AndroidLexico?.saveTextFile) {
+    window.AndroidLexico.saveTextFile(name, content, mime);
+    return { ok: false, pending: true, where: 'android', message: 'Salvando em Downloads…' };
+  }
   const blob = new Blob([content], { type: mime + ';charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return 'browser';
+  return { ok: false, initiated: true, where: 'browser', message: 'Download iniciado.' };
 }
 const stampName = () => {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 };
 const backupName = () => `my-lexico-backup-${stampName()}.json`;
-const backupContent = () => JSON.stringify(DATA, null, 2) + '\n';
-function markBackup() {
-  META.lastBackupAt = new Date().toISOString();
-  META.lastExportAt = META.lastBackupAt; saveMeta();
+async function sha256(text) {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch { return `fnv-${Core.hash(text)}`; }
 }
-function exportData(msg) {
+function deviceLabel() {
+  if (window.AndroidLexico) return 'Android';
+  return /Android/i.test(navigator.userAgent) ? 'Android web' :
+    /iPhone|iPad/i.test(navigator.userAgent) ? 'iOS web' : 'Navegador';
+}
+async function buildBackupEnvelope() {
+  ensureData(DATA);
+  const payload = {
+    format: 'my-lexico-backup', schemaVersion: SCHEMA_VERSION,
+    appVersion: APP_VERSION, exportedAt: new Date().toISOString(),
+    device: deviceLabel(), revision: Number(META.drive?.lastRevision || 0) + 1,
+    data: JSON.parse(JSON.stringify(DATA)),
+    settings: JSON.parse(JSON.stringify(SETTINGS)),
+    meta: JSON.parse(JSON.stringify({ review: META.review, studyDays: META.studyDays,
+      progressHistory: META.progressHistory, recentSearches: META.recentSearches,
+      tombstones: META.tombstones, backupHistory: META.backupHistory }))
+  };
+  payload.checksum = await sha256(JSON.stringify({ ...payload, checksum: undefined }));
+  return payload;
+}
+async function backupContent() {
+  return JSON.stringify(await buildBackupEnvelope(), null, 2) + '\n';
+}
+function recordBackup(kind, confirmed = true) {
+  const at = new Date().toISOString();
+  if (confirmed) META.lastBackupAt = at;
+  META.lastExportAt = at;
+  META.backupHistory = [{ at, kind, confirmed }, ...(META.backupHistory || [])].slice(0, 20);
+  saveMeta();
+}
+function markBackup() { recordBackup('backup', true); }
+async function exportData(msg) {
   const name = backupName();
-  const where = downloadText(name, backupContent(), 'application/json');
-  markBackup();
-  const text = where === 'android'
-    ? `${name} salvando em Downloads do aparelho…`
-    : `${name} baixado — guarda ele, é a tua base.`;
-  if (msg) msg.textContent = text;
-  showToast(text);
+  if (msg) msg.textContent = 'Preparando backup completo…';
+  const result = await downloadText(name, await backupContent(), 'application/json');
+  if (result.ok) {
+    recordBackup('celular', true);
+    const text = `${name} salvo em Downloads.`;
+    if (msg) msg.textContent = text; showToast(text);
+  } else if (result.initiated) {
+    recordBackup('download', false);
+    const text = `${name}: download iniciado. Confirma na pasta de downloads antes de confiar nele.`;
+    if (msg) msg.textContent = text; showToast(text);
+  } else {
+    const text = result.message || 'Não consegui salvar o backup.';
+    if (msg) msg.textContent = text; showToast(text);
+  }
   return name;
 }
 async function shareFile(name, content, mime, msg) {
-  try {
-    if (window.AndroidLexico?.shareFile) {
-      window.AndroidLexico.shareFile(name, content, mime);
-      if (msg) msg.textContent = 'Abrindo o compartilhamento do Android…';
-      return 'android';
+  if (window.AndroidLexico?.shareFileV9) {
+    if (msg) msg.textContent = 'Abrindo o compartilhamento do Android…';
+    const result = await nativeCall('shareFileV9', [name, content, mime]);
+    if (result.ok) {
+      META.lastSharedAt = new Date().toISOString(); saveMeta();
+      if (msg) msg.textContent = 'Arquivo enviado para compartilhamento. Isso não confirma onde ele foi guardado.';
+      return 'android-shared';
     }
-  } catch { /* cai pro web share/download */ }
+    if (msg) msg.textContent = result.message || 'Compartilhamento cancelado.';
+    return 'cancelled';
+  }
   try {
     const file = new File([content], name, { type: mime });
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: name });
-      if (msg) msg.textContent = 'Backup compartilhado.';
+      META.lastSharedAt = new Date().toISOString(); saveMeta();
+      if (msg) msg.textContent = 'Backup compartilhado. Isso não confirma onde ele foi guardado.';
       return 'web-share';
     }
   } catch (e) {
     if (e?.name === 'AbortError') return 'cancelled';
   }
-  downloadText(name, content, mime);
-  if (msg) msg.textContent = 'Compartilhamento não disponível aqui — arquivo baixado.';
-  return 'download';
+  const result = await downloadText(name, content, mime);
+  if (msg) msg.textContent = result.ok
+    ? 'Compartilhamento não disponível aqui — arquivo salvo em Downloads.'
+    : 'Compartilhamento não disponível aqui — download iniciado.';
+  return result.ok ? 'download-confirmed' : 'download';
 }
 function notesMarkdown() {
   const out = [`# My Lexico — notas`, ``, `Exportado em ${fmtDateTime(new Date().toISOString())} · By Berg`, ``];
@@ -310,31 +490,33 @@ function notesMarkdown() {
   }
   return out.join('\n');
 }
-function exportNotes(msg, share = false) {
+async function exportNotes(msg, share = false) {
   const name = `my-lexico-notas-${stampName()}.md`;
   const content = notesMarkdown();
-  META.lastExportAt = new Date().toISOString(); saveMeta();
   if (share) return shareFile(name, content, 'text/markdown', msg);
-  const where = downloadText(name, content, 'text/markdown');
-  const text = where === 'android' ? `${name} salvando em Downloads…` : `${name} baixado.`;
+  const result = await downloadText(name, content, 'text/markdown');
+  META.lastExportAt = new Date().toISOString(); saveMeta();
+  const text = result.ok ? `${name} salvo em Downloads.`
+    : result.initiated ? `${name}: download iniciado.` : (result.message || 'Não consegui exportar as notas.');
   if (msg) msg.textContent = text;
   showToast(text);
 }
-function driveSaveManual(msg) {
-  const name = backupName(), content = backupContent();
-  try {
-    if (window.AndroidLexico?.saveDocument) {
-      window.AndroidLexico.saveDocument(name, content, 'application/json');
-      markBackup();
-      if (msg) msg.textContent = 'Escolhe o Google Drive e a pasta no seletor do Android. É manual: nada sincroniza sozinho.';
-      return;
-    }
-  } catch { /* web abaixo */ }
-  markBackup();
-  shareFile(name, content, 'application/json', msg).then(how => {
-    if (msg && how !== 'cancelled')
-      msg.textContent = 'No navegador não há login do Drive: compartilha/baixa o backup e envia ele pro teu Google Drive manualmente.';
-  });
+async function driveSaveManual(msg) {
+  const name = backupName(), content = await backupContent();
+  if (window.AndroidLexico?.saveDocumentV9) {
+    if (msg) msg.textContent = 'Escolhe o Google Drive e a pasta no seletor do Android.';
+    const result = await nativeCall('saveDocumentV9', [name, content, 'application/json']);
+    if (result.ok) {
+      recordBackup('drive-manual', true);
+      if (msg) msg.textContent = 'Backup salvo no destino escolhido.';
+      showToast('Backup salvo no destino escolhido.');
+    } else if (msg) msg.textContent = result.message || 'Salvar no Drive foi cancelado.';
+    return result;
+  }
+  const how = await shareFile(name, content, 'application/json', msg);
+  if (msg && how !== 'cancelled')
+    msg.textContent = 'No navegador, compartilha/baixa o backup e envia ele pro teu Google Drive manualmente.';
+  return { ok: false, how };
 }
 function driveRestoreManual(msg, rerender) {
   try {
@@ -350,14 +532,14 @@ function driveRestoreManual(msg, rerender) {
   } catch { /* usa o seletor de arquivo comum */ }
   return false;
 }
-function exportAnki(msg) {
+async function exportAnki(msg) {
   if (!window.LexicoAnki) { if (msg) msg.textContent = 'Módulo do Anki não carregou. Recarrega a página.'; return; }
   const { text, count } = window.LexicoAnki.buildAnkiTsv(DATA);
   if (!count) { if (msg) msg.textContent = 'Ainda não tem item pra exportar pro Anki.'; return; }
-  const where = downloadText('my-lexico-anki.txt', text, 'text/plain');
-  const done = where === 'android'
-    ? `my-lexico-anki.txt salvando em Downloads (${count} cartões) — importa ele no Anki.`
-    : `my-lexico-anki.txt baixado (${count} cartões) — importa ele no Anki.`;
+  const result = await downloadText('my-lexico-anki.txt', text, 'text/plain');
+  const done = result.ok
+    ? `my-lexico-anki.txt salvo em Downloads (${count} cartões) — importa ele no Anki.`
+    : `my-lexico-anki.txt: download iniciado (${count} cartões) — importa ele no Anki.`;
   if (msg) msg.textContent = done;
   showToast(done);
 }
@@ -382,31 +564,74 @@ function backupSummary(d) {
   }
   return rows.join('');
 }
+async function parseBackupText(txt) {
+  if (String(txt).length > 25 * 1024 * 1024) throw new Error('Arquivo grande demais (máx. 25 MB).');
+  const parsed = JSON.parse(String(txt).replace(/^\uFEFF/, ''));
+  if (parsed?.format === 'my-lexico-backup') {
+    if (!parsed.data) throw new Error('Backup sem dados.');
+    if (parsed.checksum) {
+      const expected = await sha256(JSON.stringify({ ...parsed, checksum: undefined }));
+      if (expected !== parsed.checksum) throw new Error('Checksum do backup não confere. O arquivo pode estar corrompido.');
+    }
+    const errors = validationErrors(parsed.data);
+    if (errors.length) throw new Error(errors.join(' '));
+    return { envelope: parsed, data: ensureData(parsed.data), legacy: false };
+  }
+  const errors = validationErrors(parsed);
+  if (errors.length) throw new Error(errors.join(' '));
+  return { envelope: null, data: ensureData(parsed), legacy: true };
+}
+function applyImportedMeta(envelope, full) {
+  if (!full || !envelope) return;
+  if (envelope.settings && typeof envelope.settings === 'object')
+    Object.assign(SETTINGS, envelope.settings);
+  if (envelope.meta && typeof envelope.meta === 'object') {
+    for (const key of ['review', 'studyDays', 'progressHistory', 'recentSearches', 'tombstones', 'backupHistory'])
+      if (envelope.meta[key] != null) META[key] = envelope.meta[key];
+  }
+  saveSettings(); saveMeta();
+}
 async function importBackupText(txt, onDone, rerender) {
   try {
-    const d = JSON.parse(String(txt).replace(/^\uFEFF/, ''));
-    if (!validData(d)) throw new Error('formato');
-    const ok = await previewDialog(
-      `<p>Prévia do backup: <strong>${countItems(d)}</strong> itens/textos.</p>
-       <ul class="anki-preview">${backupSummary(d)}</ul>
-       <p class="anki-preview-note">Ele SUBSTITUI a base deste aparelho (${countItems(DATA)} itens/textos), sem mesclar.
-       Antes de importar, guardo um snapshot automático da base atual — dá pra desfazer depois em Configurações.</p>`,
-      'Importar backup');
-    if (!ok) { onDone(null); return; }
+    const { envelope, data: incoming, legacy } = await parseBackupText(txt);
+    const comparison = Core.compareData(DATA, incoming);
+    const choice = await choiceDialog(
+      `<p>Prévia do backup${legacy ? ' antigo' : ' completo'}: <strong>${countItems(incoming)}</strong> itens/textos.</p>
+       <ul class="anki-preview">${backupSummary(incoming)}</ul>
+       <p class="anki-preview-note">Comparando com este aparelho: ${comparison.added} novos,
+       ${comparison.changed} diferentes/conflitos, ${comparison.identical} iguais e
+       ${comparison.onlyLocal} só aqui. ${envelope
+         ? 'Backup completo pode restaurar também configurações, revisão e progresso.'
+         : 'Backup antigo contém só os dados.'}
+       Antes de importar, guardo um snapshot completo para desfazer.</p>
+       <label class="f-check"><input type="checkbox" id="import-full" ${envelope ? 'checked' : 'disabled'}>
+       <span>Restaurar também configurações, revisão e progresso</span></label>`,
+      [
+        { value: 'merge-local', label: 'Mesclar', primary: true },
+        { value: 'merge-incoming', label: 'Mesclar usando backup nos conflitos' },
+        { value: 'replace', label: 'Substituir tudo' },
+        { value: 'cancel', label: 'Cancelar' }
+      ]);
+    if (!choice || choice === 'cancel') { onDone?.(null); return; }
+    const full = !!window.__lastChoiceFull;
     snapshotBase('antes de importar backup');
-    DATA = d; ensureTextVocab(); saveLocal(); textIndex = 0;
-    onDone(null);
-    rerender?.();
+    DATA = choice === 'replace' ? incoming
+      : Core.mergeData(DATA, incoming, choice === 'merge-incoming' ? 'incoming' : 'local');
+    ensureData(DATA); ensureTextVocab();
+    applyImportedMeta(envelope, full);
+    saveLocal(); textIndex = 0;
+    onDone?.(null); rerender?.();
     showToast('Backup importado.', 'Desfazer', () => {
       if (restoreSnapshot()) rerender?.();
     });
-  } catch {
-    onDone('Esse arquivo não é um backup válido do My Lexico.');
+  } catch (error) {
+    onDone?.(error?.message || 'Esse arquivo não é um backup válido do My Lexico.');
   }
 }
 async function importData(file, onDone, rerender) {
+  if (file.size > 25 * 1024 * 1024) { onDone?.('Arquivo grande demais (máx. 25 MB).'); return; }
   try { await importBackupText(await readFileText(file), onDone, rerender); }
-  catch { onDone('Não consegui ler esse arquivo.'); }
+  catch { onDone?.('Não consegui ler esse arquivo.'); }
 }
 /* importar .apkg do Anki: lê no aparelho, mostra prévia por categoria,
    confirma, entra na base local marcado Está no Anki: Sim */
@@ -458,9 +683,9 @@ function previewDialog(html, okLabel) {
       <div class="modal-actions"><button class="modal-cancel">Cancelar</button>
       <button class="modal-ok go">${esc(okLabel)}</button></div></div>`;
     document.body.appendChild(back);
-    const done = v => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
-    const onKey = e => { if (e.key === 'Escape') done(false); };
-    document.addEventListener('keydown', onKey);
+    let release = () => {};
+    const done = v => { back.remove(); release(); resolve(v === null ? false : v); };
+    release = trapModal(back, done);
     back.addEventListener('click', e => { if (e.target === back) done(false); });
     back.querySelector('.modal-cancel').addEventListener('click', () => done(false));
     back.querySelector('.modal-ok').addEventListener('click', () => done(true));
@@ -469,11 +694,270 @@ function previewDialog(html, okLabel) {
 }
 function restoreData() {
   if (!ORIGINAL) return false;
-  DATA = JSON.parse(JSON.stringify(ORIGINAL));
-  try { localStorage.removeItem(LS_KEY); } catch { /* ok */ }
+  DATA = mergePublished(null, ORIGINAL);
+  ensureTextVocab(); saveLocal();
   textIndex = 0;
   return true;
 }
+/* ---------- Google Drive direto (OAuth + Drive API, drive.file) ---------- */
+const DRIVE_CONFIG = window.MY_LEXICO_DRIVE_CONFIG || {};
+let driveAccessToken = null;
+let driveTokenClient = null;
+const driveConfigured = () => !!(window.AndroidLexico ? DRIVE_CONFIG.androidClientId : DRIVE_CONFIG.webClientId);
+function driveState(patch = {}) {
+  META.drive = { ...(META.drive || {}), ...patch };
+  saveMeta(); return META.drive;
+}
+function loadGoogleIdentity() {
+  return new Promise((resolve, reject) => {
+    if (window.google?.accounts?.oauth2) return resolve();
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true; script.defer = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Não consegui carregar o login oficial do Google.'));
+    document.head.appendChild(script);
+  });
+}
+async function driveConnectWeb() {
+  if (!DRIVE_CONFIG.webClientId) throw new Error('A conexão direta aguarda a configuração Google.');
+  await loadGoogleIdentity();
+  return new Promise((resolve, reject) => {
+    driveTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: DRIVE_CONFIG.webClientId,
+      scope: DRIVE_CONFIG.scope || 'https://www.googleapis.com/auth/drive.file',
+      callback: response => {
+        if (response.error) return reject(new Error(response.error_description || response.error));
+        driveAccessToken = response.access_token;
+        resolve(response);
+      },
+      error_callback: error => reject(new Error(error?.message || 'Login Google cancelado.'))
+    });
+    driveTokenClient.requestAccessToken({ prompt: META.drive?.connected ? '' : 'consent' });
+  });
+}
+async function driveFetch(path, options = {}, retried = false) {
+  if (!driveAccessToken) await driveConnectWeb();
+  const response = await fetch(`https://www.googleapis.com/drive/v3/${path}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${driveAccessToken}`, ...(options.headers || {}) }
+  });
+  if (response.status === 401 && !retried) {
+    driveAccessToken = null;
+    driveState({ state: 'reautorizar' });
+    await driveConnectWeb();
+    return driveFetch(path, options, true);
+  }
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Google Drive respondeu ${response.status}. ${body.slice(0, 180)}`);
+  }
+  return response;
+}
+async function driveFolderId() {
+  const name = DRIVE_CONFIG.folderName || 'My Lexico';
+  const query = encodeURIComponent(
+    `name='${name.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const list = await (await driveFetch(`files?q=${query}&fields=files(id,name)&spaces=drive`)).json();
+  if (list.files?.[0]?.id) return list.files[0].id;
+  const created = await (await driveFetch('files?fields=id,name', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' })
+  })).json();
+  return created.id;
+}
+async function driveBackupFile() {
+  const folder = await driveFolderId();
+  const name = DRIVE_CONFIG.backupFileName || 'my-lexico-backup.json';
+  const query = encodeURIComponent(`name='${name}' and '${folder}' in parents and trashed=false`);
+  const list = await (await driveFetch(
+    `files?q=${query}&fields=files(id,name,modifiedTime,size)&spaces=drive`)).json();
+  return { folder, file: list.files?.[0] || null, name };
+}
+async function driveAccountName() {
+  try {
+    const about = await (await driveFetch('about?fields=user(displayName,emailAddress)')).json();
+    return about.user?.emailAddress || about.user?.displayName || 'Conta Google conectada';
+  } catch { return 'Conta Google conectada'; }
+}
+async function driveConnect(msg) {
+  if (!driveConfigured()) {
+    if (msg) msg.textContent = 'A conexão direta aguarda a configuração Google. O Drive manual continua funcionando.';
+    return false;
+  }
+  try {
+    if (window.AndroidLexico?.driveConnectV9) {
+      const result = await nativeCall('driveConnectV9', [DRIVE_CONFIG.androidClientId]);
+      if (!result.ok) throw new Error(result.message || 'Login Google cancelado.');
+      driveState({ connected: true, account: result.message || 'Conta Google conectada', state: 'conectado' });
+    } else {
+      await driveConnectWeb();
+      driveState({ connected: true, account: await driveAccountName(), state: 'conectado' });
+    }
+    if (msg) msg.textContent = `Google Drive conectado: ${META.drive.account}`;
+    return true;
+  } catch (error) {
+    const needsReauth = /invalid_grant|expired|revoked|access_denied|cancel/i.test(error.message || '');
+    driveState({ state: needsReauth ? 'reautorizar' : 'erro', connected: needsReauth ? false : META.drive?.connected });
+    if (msg) msg.textContent = needsReauth
+      ? 'A autorização do Google expirou ou foi cancelada. Toca em Conectar para autorizar de novo; nada foi apagado.'
+      : error.message || 'Não consegui conectar o Google Drive.';
+    return false;
+  }
+}
+async function driveDownloadEnvelope() {
+  if (window.AndroidLexico?.driveRestoreV9) {
+    const result = await nativeCall('driveRestoreV9', []);
+    if (!result.ok) {
+      if (/não encontrado|not found/i.test(result.message || '')) return null;
+      throw new Error(result.message || 'Não consegui baixar do Google Drive.');
+    }
+    return parseBackupText(result.message);
+  }
+  const { file } = await driveBackupFile();
+  if (!file) return null;
+  const text = await (await driveFetch(`files/${file.id}?alt=media`)).text();
+  return parseBackupText(text);
+}
+async function driveSaveDirect(msg, automatic = false) {
+  if (!driveConfigured()) {
+    if (msg) msg.textContent = 'A conexão direta aguarda a configuração Google. O Drive manual continua funcionando.';
+    return false;
+  }
+  try {
+    if (!META.drive?.connected && !await driveConnect(msg)) return false;
+    const remote = await driveDownloadEnvelope().catch(() => null);
+    const localEnvelope = await buildBackupEnvelope();
+    if (remote?.envelope) {
+      const comparison = Core.compareData(DATA, remote.data);
+      const remoteChanged = META.drive.lastHash && remote.envelope.checksum !== META.drive.lastHash;
+      const localChanged = META.lastChangeAt && META.drive.lastUploadAt &&
+        META.lastChangeAt > META.drive.lastUploadAt;
+      if (remoteChanged && localChanged && comparison.changed) {
+        driveState({ state: 'conflito' });
+        const choice = await choiceDialog(
+          `<p>Este aparelho e o Google Drive mudaram desde a última sincronização.</p>
+           <p class="anki-preview-note">${comparison.added} itens só no Drive,
+           ${comparison.changed} diferentes e ${comparison.onlyLocal} só aqui.
+           Nada será sobrescrito sem a tua escolha.</p>`,
+          [
+            { value: 'merge', label: 'Mesclar sem perder', primary: true },
+            { value: 'local', label: 'Usar este aparelho' },
+            { value: 'remote', label: 'Usar o Drive' },
+            { value: 'cancel', label: 'Cancelar' }
+          ]);
+        if (!choice || choice === 'cancel') return false;
+        if (choice === 'remote') {
+          snapshotBase('antes de usar backup do Drive');
+          DATA = remote.data; ensureTextVocab(); applyImportedMeta(remote.envelope, true);
+          saveLocal(); driveState({ state: 'sincronizado', lastDownloadAt: new Date().toISOString(),
+            lastHash: remote.envelope.checksum, lastRevision: remote.envelope.revision || 0 });
+          if (msg) msg.textContent = 'Base do Google Drive restaurada.';
+          return true;
+        }
+        if (choice === 'merge') {
+          snapshotBase('antes de mesclar com o Drive');
+          DATA = Core.mergeData(DATA, remote.data, 'local');
+          ensureTextVocab(); saveLocal();
+        }
+      }
+    }
+    const envelope = await buildBackupEnvelope();
+    const content = JSON.stringify(envelope, null, 2) + '\n';
+    if (window.AndroidLexico?.driveSaveV9) {
+      const result = await nativeCall('driveSaveV9', [content]);
+      if (!result.ok) throw new Error(result.message || 'Não consegui salvar no Google Drive.');
+    } else {
+      const { folder, file, name } = await driveBackupFile();
+      if (file) {
+        const response = await fetch(
+          `https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=media&fields=id,modifiedTime`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${driveAccessToken}`,
+              'Content-Type': 'application/json' },
+            body: content
+          });
+        if (response.status === 401) {
+          driveAccessToken = null; driveState({ state: 'reautorizar' });
+          throw new Error('A autorização do Google expirou. Conecta de novo para salvar.');
+        }
+        if (!response.ok) throw new Error(`Google Drive respondeu ${response.status} ao atualizar o backup.`);
+      } else {
+        const boundary = `my-lexico-${Date.now()}`;
+        const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+          `${JSON.stringify({ name, parents: [folder], mimeType: 'application/json' })}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
+        const response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${driveAccessToken}`,
+            'Content-Type': `multipart/related; boundary=${boundary}` },
+          body
+        });
+        if (!response.ok) throw new Error(`Google Drive respondeu ${response.status} ao criar o backup.`);
+      }
+    }
+    recordBackup('drive-direto', true);
+    driveState({ connected: true, state: 'sincronizado',
+      lastUploadAt: new Date().toISOString(), lastHash: envelope.checksum,
+      lastRevision: envelope.revision });
+    if (msg) msg.textContent = automatic ? 'Backup automático salvo no Google Drive.'
+      : 'Backup salvo direto no Google Drive, na pasta My Lexico.';
+    return true;
+  } catch (error) {
+    const needsReauth = /invalid_grant|expired|expirou|401|revoked/i.test(error.message || '');
+    driveState({ state: needsReauth ? 'reautorizar' : 'erro', connected: needsReauth ? false : META.drive?.connected });
+    if (msg) msg.textContent = needsReauth
+      ? 'A autorização do Google expirou. Toca em Conectar para autorizar de novo; nada foi apagado.'
+      : error.message || 'Não consegui salvar no Google Drive.';
+    return false;
+  }
+}
+async function driveRestoreDirect(msg, rerender) {
+  if (!driveConfigured()) {
+    if (msg) msg.textContent = 'A conexão direta aguarda a configuração Google. O Drive manual continua funcionando.';
+    return false;
+  }
+  try {
+    if (!META.drive?.connected && !await driveConnect(msg)) return false;
+    const remote = await driveDownloadEnvelope();
+    if (!remote) {
+      if (msg) msg.textContent = 'Ainda não há backup do My Lexico nessa conta do Drive.';
+      return false;
+    }
+    await importBackupText(JSON.stringify(remote.envelope || remote.data),
+      err => { if (err && msg) msg.textContent = err; }, rerender);
+    driveState({ state: 'sincronizado', lastDownloadAt: new Date().toISOString(),
+      lastHash: remote.envelope?.checksum || META.drive.lastHash,
+      lastRevision: remote.envelope?.revision || META.drive.lastRevision });
+    return true;
+  } catch (error) {
+    const needsReauth = /invalid_grant|expired|expirou|401|revoked/i.test(error.message || '');
+    driveState({ state: needsReauth ? 'reautorizar' : 'erro', connected: needsReauth ? false : META.drive?.connected });
+    if (msg) msg.textContent = needsReauth
+      ? 'A autorização do Google expirou. Toca em Conectar para autorizar de novo; nada foi apagado.'
+      : error.message || 'Não consegui restaurar do Google Drive.';
+    return false;
+  }
+}
+async function driveDisconnect(msg) {
+  try {
+    if (window.AndroidLexico?.driveDisconnectV9)
+      await nativeCall('driveDisconnectV9', []);
+    else if (driveAccessToken && window.google?.accounts?.oauth2?.revoke)
+      await new Promise(resolve => google.accounts.oauth2.revoke(driveAccessToken, resolve));
+  } catch { /* desconecta localmente mesmo assim */ }
+  driveAccessToken = null;
+  driveState({ connected: false, account: '', state: 'desconectado' });
+  if (msg) msg.textContent = 'Google Drive desconectado neste aparelho.';
+}
+let autoDriveTimer = null;
+function maybeAutoDrive() {
+  if (!SETTINGS.driveAuto || !META.drive?.connected || !driveConfigured()) return;
+  clearTimeout(autoDriveTimer);
+  autoDriveTimer = setTimeout(() => driveSaveDirect(null, true), 15000);
+}
+
+
 /* ---------- Configurações (tela profissional, estilo editorial v7) ---------- */
 function dataTools() {
   return `<div class="options-menu">
@@ -509,22 +993,44 @@ const actionRow = (id, icon, title, desc, value = '') => `
   </button>`;
 
 function showSettings(backTo) {
+  setRoute('#/settings');
   stopAudio();
-  const back = backTo || (lang ? showMenu : () => showHome());
+  const back = () => goBack(backTo || (lang ? showMenu : () => showHome()));
   const changedSince = META.lastChangeAt && (!META.lastBackupAt || META.lastChangeAt > META.lastBackupAt);
   const voices = availableVoices();
+  const enVoices = voices.filter(v => /^en/i.test(v.lang || ''));
+  const jaVoices = voices.filter(v => /^ja/i.test(v.lang || ''));
+  const voiceSelect = (id, list, current, label) => `
+    <div class="set-row"><div class="set-row-txt">
+      <span class="set-row-title">${label}</span>
+      <span class="set-row-desc">${list.length ? 'Vozes oferecidas por este aparelho/navegador.' :
+        'Nenhuma voz listada; o aparelho usa a padrão ou precisa instalar uma voz.'}</span></div>
+      <select class="set-select" id="${id}" aria-label="${label}" ${list.length ? '' : 'disabled'}>
+        <option value="">Automática</option>
+        ${list.map(v => `<option value="${esc(v.name)}" ${current === v.name ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
+      </select></div>`;
+  const drive = META.drive || {};
+  const driveStatus = !driveConfigured()
+    ? 'A conexão direta aguarda a configuração Google. O Drive manual continua funcionando.'
+    : drive.state === 'reautorizar'
+      ? 'A autorização do Google expirou. Reconecta pela tela oficial do Google; o backup no Drive não foi apagado.'
+      : drive.connected
+        ? `${drive.account || 'Conta Google conectada'} · estado: ${drive.state || 'conectado'}`
+        : 'Conecta pela tela oficial do Google. A senha nunca é pedida dentro do My Lexico. Em teste, só contas autorizadas conectam e a autorização pode expirar.';
   app.innerHTML = `
     <div class="book">
     <section class="page settings-page">
       <header class="cat-head">
         <button class="back" id="set-back">${ICON.back} voltar</button>
-        <span class="head-brand">My Lexico</span>
-        <span class="head-spacer"></span>
+        <span class="head-brand">My Lexico</span><span class="head-spacer"></span>
       </header>
       <div class="menu-head settings-head">
         <p class="menu-kicker">My Lexico · v${APP_VERSION}</p>
         <h1 class="page-title">Configurações</h1>
-        <p class="page-sub">Aparência, backup, estudo e áudio — tudo fica neste aparelho.</p>
+        <p class="page-sub">Aparência, conta, backup, estudo e áudio — a base fica neste aparelho até tu enviares.</p>
+        <label class="search-field settings-search"><span class="search-ic">${ICON.search}</span>
+          <input type="search" id="settings-search" placeholder="Buscar nas configurações…" autocomplete="off"
+            aria-label="Buscar nas configurações"></label>
       </div>
 
       <section class="set-section" aria-label="Aparência">
@@ -537,87 +1043,113 @@ function showSettings(backTo) {
           'reduceMotion', SETTINGS.reduceMotion)}
       </section>
 
+      <section class="set-section" aria-label="Conta e sincronização">
+        <h2 class="set-section-title">Conta e sincronização</h2>
+        <p class="set-note">${esc(driveStatus)}</p>
+        <div class="set-row"><div class="set-row-txt">
+          <span class="set-row-title">Google Drive direto</span>
+          <span class="set-row-desc">Pasta visível “My Lexico”, permissão só para arquivos criados pelo app.</span></div>
+          <span class="set-row-value">${drive.connected ? 'conectado' : drive.state === 'reautorizar' ? 'reautorizar' : driveConfigured() ? 'desconectado' : 'aguardando configuração'}</span></div>
+        ${drive.connected
+          ? `${actionRow('set-drive-direct-save', ICON.upload, 'Salvar agora no Drive',
+              `Último envio: ${fmtDateTime(drive.lastUploadAt)}`, '')}
+             ${actionRow('set-drive-direct-restore', ICON.download, 'Restaurar do Drive',
+              `Último download: ${fmtDateTime(drive.lastDownloadAt)}`, '')}
+             ${switchRow('Backup automático no Drive', 'Desligado por padrão. Só envia depois de alterações, com conflito protegido.',
+              'driveAuto', SETTINGS.driveAuto)}
+             ${actionRow('set-drive-disconnect', ICON.restore, 'Desconectar Google Drive',
+              'Remove o acesso neste aparelho; não apaga o backup do Drive.', '')}`
+          : actionRow('set-drive-connect', ICON.upload, 'Conectar Google Drive',
+              driveConfigured() ? 'Abre a tela oficial do Google. Permissão só para arquivos criados pelo app.'
+                : 'Aguardando a configuração Google; usa o Drive manual abaixo por enquanto.', '')}
+      </section>
+
       <section class="set-section" aria-label="Dados e backup">
         <h2 class="set-section-title">Dados e backup</h2>
-        <div class="set-row">
-          <div class="set-row-txt"><span class="set-row-title">Último backup</span>
-          <span class="set-row-desc">${changedSince
-            ? 'Houve alterações desde o último backup.'
-            : 'A base está guardada no último backup.'}</span></div>
-          <span class="set-row-value">${fmtDateTime(META.lastBackupAt)}</span>
-        </div>
-        ${actionRow('set-save-phone', ICON.download, 'Salvar backup no celular',
-          'Arquivo JSON datado, em Downloads.', '')}
+        <div class="set-row"><div class="set-row-txt">
+          <span class="set-row-title">Último backup confirmado</span>
+          <span class="set-row-desc">${changedSince ? 'Houve alterações desde o último backup confirmado.' :
+            'Compartilhar não conta como backup confirmado.'}</span></div>
+          <span class="set-row-value">${fmtDateTime(META.lastBackupAt)}</span></div>
+        ${actionRow('set-save-phone', ICON.download, 'Salvar backup completo no celular',
+          'Dados, configurações, revisão e progresso em JSON datado.', '')}
         ${actionRow('set-share', ICON.upload, 'Compartilhar backup',
-          'Enviar o JSON para outro app ou pessoa.', '')}
+          'Enviar para outro app; não confirma onde foi guardado.', '')}
         ${actionRow('set-notes', ICON.book, 'Exportar notas legíveis',
           'Markdown com verbetes, exemplos e textos.', '')}
         ${actionRow('set-notes-share', ICON.upload, 'Compartilhar notas',
           'Enviar o Markdown das notas.', '')}
-        ${actionRow('set-import', ICON.upload, 'Importar backup',
-          'Prévia antes de confirmar; snapshot automático antes.', '')}
+        ${actionRow('set-import', ICON.download, 'Importar backup',
+          'Prévia, mescla ou substituição, com snapshot antes.', '')}
         ${actionRow('set-anki-export', ICON.cards, 'Exportar para o Anki (.txt)',
           'Cartões para importar no Anki.', '')}
         ${actionRow('set-anki-import', ICON.cards, 'Importar do Anki (.apkg)',
           'Mescla nas categorias, sem apagar o que já tem.', '')}
-        ${META.snapshot ? actionRow('set-undo', ICON.restore, 'Desfazer última ação destrutiva',
-          `Snapshot de ${fmtDateTime(META.snapshot.at)} · ${esc(META.snapshot.reason || '')}`, '') : ''}
-        ${actionRow('set-restore', ICON.trash, 'Restaurar dados originais',
-          'Apaga inserções deste aparelho; snapshot automático antes.', '')}
+        ${switchRow('Lembrar de fazer backup', 'Aviso discreto após alterações ou muitos dias sem backup confirmado.',
+          'backupReminder', SETTINGS.backupReminder)}
+        ${(META.backupHistory || []).length ? `<div class="set-row"><div class="set-row-txt">
+          <span class="set-row-title">Histórico de backups</span>
+          <span class="set-row-desc">${META.backupHistory.slice(0, 3).map(h =>
+            `${fmtDateTime(h.at)} · ${esc(h.kind)}${h.confirmed ? ' · confirmado' : ''}`).join('<br>')}</span></div></div>` : ''}
       </section>
 
       <section class="set-section" aria-label="Google Drive manual">
         <h2 class="set-section-title">Google Drive manual</h2>
-        <p class="set-note">Sem login e sem sincronização automática: tu escolhes a pasta
-          no seletor do Android, ou envias o arquivo baixado para o teu Drive.</p>
-        ${actionRow('set-drive-save', ICON.upload, 'Salvar no Google Drive',
-          window.AndroidLexico?.saveDocument
-            ? 'Abre o seletor do Android para escolher Drive e pasta.'
+        <p class="set-note">Alternativa sem conectar a conta: escolhe a pasta no seletor do Android
+          ou envia o arquivo baixado para o teu Drive.</p>
+        ${actionRow('set-drive-save', ICON.upload, 'Salvar manualmente no Google Drive',
+          window.AndroidLexico?.saveDocumentV9 ? 'Abre o seletor do Android para escolher Drive e pasta.'
             : 'Baixa/compartilha o backup para enviares ao Drive.', '')}
-        ${actionRow('set-drive-restore', ICON.download, 'Restaurar do Google Drive',
+        ${actionRow('set-drive-restore', ICON.download, 'Restaurar manualmente do Google Drive',
           'Abre o seletor de arquivo; escolhe o backup no Drive.', '')}
       </section>
 
       <section class="set-section" aria-label="Estudo">
         <h2 class="set-section-title">Estudo</h2>
-        ${actionRow('set-review', ICON.cards, 'Revisão do dia',
-          'Flashcards com repetição espaçada leve.', `${reviewQueue().length} na fila`)}
-        ${actionRow('set-progress', ICON.book, 'Progresso',
-          'Itens, revisões de hoje e sequência de dias.', '')}
-        ${actionRow('set-quickadd', ICON.plus, 'Adicionar de um texto colado',
-          'Detecta candidatos e tu confirmas antes de salvar.', '')}
         ${segRow('Itens novos por revisão', 'Quantos itens novos entram na fila do dia.',
           'reviewNew', [[5, '5'], [10, '10'], [20, '20']], SETTINGS.reviewNew)}
+        ${segRow('Limite total da revisão', 'Vencidos e novos juntos, para a sessão não virar avalanche.',
+          'reviewLimit', [[10, '10'], [20, '20'], [30, '30'], [50, '50']], SETTINGS.reviewLimit)}
+        ${switchRow('Lembretes de estudo', 'Opt-in. Desligado por padrão; o app fica silencioso.',
+          'reminders', SETTINGS.reminders)}
       </section>
 
       <section class="set-section" aria-label="Áudio">
         <h2 class="set-section-title">Áudio</h2>
         ${segRow('Velocidade da voz', 'Vale para palavra, exemplo e texto.', 'audioRate',
           [[0.75, '0,75×'], [1, '1×'], [1.25, '1,25×'], [1.5, '1,5×']], SETTINGS.audioRate)}
-        <div class="set-row">
-          <div class="set-row-txt"><span class="set-row-title">Voz</span>
-          <span class="set-row-desc">${voices.length
-            ? 'Vozes que este aparelho/navegador oferece.'
-            : 'Nenhuma voz listada aqui; o aparelho usa a voz padrão.'}</span></div>
-          <select class="set-select" id="set-voice" aria-label="Voz" ${voices.length ? '' : 'disabled'}>
-            <option value="">Automática</option>
-            ${voices.map(v => `<option value="${esc(v.name)}" ${SETTINGS.voice === v.name ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
-          </select>
-        </div>
-        ${actionRow('set-voice-test', ICON.phones, 'Testar voz',
-          'Ouvir uma frase curta na velocidade escolhida.', '')}
+        ${voiceSelect('set-voice-en', enVoices, SETTINGS.voiceEn, 'Voz em inglês')}
+        ${voiceSelect('set-voice-ja', jaVoices, SETTINGS.voiceJa, 'Voz em japonês')}
+        ${actionRow('set-voice-test-en', ICON.phones, 'Testar voz em inglês',
+          enVoices.length ? 'Ouvir uma frase curta em inglês.' : 'Sem voz inglesa listada neste aparelho.', '')}
+        ${actionRow('set-voice-test-ja', ICON.phones, 'Testar voz em japonês',
+          jaVoices.length ? 'Ouvir uma frase curta em japonês.' : 'Sem voz japonesa listada; instala uma voz ja-JP no aparelho.', '')}
       </section>
 
-      <section class="set-section" aria-label="Sobre">
-        <h2 class="set-section-title">Sobre</h2>
+      <section class="set-section" aria-label="Sobre e ajuda">
+        <h2 class="set-section-title">Sobre e ajuda</h2>
         <div class="set-row"><div class="set-row-txt">
           <span class="set-row-title">My Lexico</span>
           <span class="set-row-desc">Dicionário pessoal de inglês e japonês · By Berg</span></div>
           <span class="set-row-value">v${APP_VERSION}</span></div>
         <div class="set-row"><div class="set-row-txt">
           <span class="set-row-title">Base deste aparelho</span>
-          <span class="set-row-desc">Cada aparelho tem a sua; nada sobe sozinho.</span></div>
+          <span class="set-row-desc">Cada aparelho tem a sua. A base publicada em data.json é pública no site/GitHub; inserções locais não sobem sozinhas.</span></div>
           <span class="set-row-value">${countItems(DATA)} itens/textos</span></div>
+        ${actionRow('set-news', ICON.book, 'Novidades da versão', 'O que mudou na v9.0.0.', '')}
+        ${actionRow('set-help', ICON.book, 'Ajuda', 'Backup, Drive, voz, Anki, importar e offline.', '')}
+        ${actionRow('set-privacy', ICON.book, 'Privacidade', 'O que fica no aparelho e o que só sai quando tu envias.', '')}
+        ${actionRow('set-install', ICON.download, 'Instalar o app web', 'Adicionar à tela inicial quando o navegador permitir.', '')}
+        ${actionRow('set-update', ICON.restore, 'Verificar atualização', 'Confere a versão publicada no GitHub.', '')}
+        ${actionRow('set-diagnostic', ICON.cards, 'Copiar diagnóstico', 'Versão e contagens, sem conteúdo da tua base.', '')}
+      </section>
+
+      <section class="set-section danger-zone" aria-label="Zona de risco">
+        <h2 class="set-section-title">Zona de risco</h2>
+        ${META.snapshot ? actionRow('set-undo', ICON.restore, 'Desfazer última ação destrutiva',
+          `Snapshot de ${fmtDateTime(META.snapshot.at)} · ${esc(META.snapshot.reason || '')}`, '') : ''}
+        ${actionRow('set-restore', ICON.trash, 'Restaurar dados originais',
+          'Apaga inserções deste aparelho; snapshot completo antes.', '')}
       </section>
 
       <input type="file" id="set-file" accept="application/json,.json" hidden>
@@ -629,28 +1161,66 @@ function showSettings(backTo) {
   const msg = document.getElementById('set-msg');
   const rerender = () => showSettings(backTo);
   document.getElementById('set-back').addEventListener('click', back);
+  document.getElementById('settings-search').addEventListener('input', e => {
+    const q = fold(e.target.value.trim());
+    app.querySelectorAll('.set-section').forEach(section => {
+      let any = false;
+      section.querySelectorAll('.set-row,.set-note').forEach(row => {
+        const show = !q || fold(row.textContent).includes(q);
+        row.hidden = !show; if (show) any = true;
+      });
+      section.hidden = !!q && !any && !fold(section.textContent).includes(q);
+    });
+  });
   app.querySelectorAll('[data-seg]').forEach(b => b.addEventListener('click', () => {
     const key = b.dataset.seg;
-    SETTINGS[key] = (key === 'audioRate' || key === 'reviewNew')
+    SETTINGS[key] = ['audioRate', 'reviewNew', 'reviewLimit'].includes(key)
       ? Number(b.dataset.value) : b.dataset.value;
     saveSettings(); rerender();
   }));
-  app.querySelectorAll('[data-switch]').forEach(b => b.addEventListener('click', () => {
-    SETTINGS[b.dataset.switch] = !SETTINGS[b.dataset.switch];
+  app.querySelectorAll('[data-switch]').forEach(b => b.addEventListener('click', async () => {
+    const key = b.dataset.switch;
+    SETTINGS[key] = !SETTINGS[key];
+    if (key === 'reminders' && SETTINGS.reminders && 'Notification' in window &&
+        Notification.permission === 'default') {
+      const permission = await Notification.requestPermission().catch(() => 'denied');
+      if (permission !== 'granted') SETTINGS.reminders = false;
+    }
     saveSettings(); rerender();
   }));
-  document.getElementById('set-voice')?.addEventListener('change', e => {
-    SETTINGS.voice = e.target.value; saveSettings();
+  document.getElementById('set-voice-en')?.addEventListener('change', e => {
+    SETTINGS.voiceEn = e.target.value; SETTINGS.voice = e.target.value; saveSettings();
   });
-  document.getElementById('set-voice-test').addEventListener('click', () =>
-    speakOnce(lang === 'ja' ? 'こんにちは、マイレキシコです。' : 'Hello, this is My Lexico.', lang || 'en'));
-  document.getElementById('set-save-phone').addEventListener('click', () => { exportData(msg); rerender(); });
+  document.getElementById('set-voice-ja')?.addEventListener('change', e => {
+    SETTINGS.voiceJa = e.target.value; saveSettings();
+  });
+  document.getElementById('set-voice-test-en').addEventListener('click', () =>
+    speakOnce('Hello, this is My Lexico.', 'en'));
+  document.getElementById('set-voice-test-ja').addEventListener('click', () =>
+    speakOnce('こんにちは、マイレキシコです。', 'ja'));
+  document.getElementById('set-save-phone').addEventListener('click', async () => {
+    await exportData(msg); rerender();
+  });
   document.getElementById('set-share').addEventListener('click', async () => {
-    await shareFile(backupName(), backupContent(), 'application/json', msg); markBackup(); rerender();
+    await shareFile(backupName(), await backupContent(), 'application/json', msg); rerender();
   });
   document.getElementById('set-notes').addEventListener('click', () => exportNotes(msg));
   document.getElementById('set-notes-share').addEventListener('click', () => exportNotes(msg, true));
-  document.getElementById('set-drive-save').addEventListener('click', () => { driveSaveManual(msg); });
+  document.getElementById('set-drive-save').addEventListener('click', async () => {
+    await driveSaveManual(msg); rerender();
+  });
+  document.getElementById('set-drive-connect')?.addEventListener('click', async () => {
+    await driveConnect(msg); rerender();
+  });
+  document.getElementById('set-drive-direct-save')?.addEventListener('click', async () => {
+    await driveSaveDirect(msg); rerender();
+  });
+  document.getElementById('set-drive-direct-restore')?.addEventListener('click', async () => {
+    await driveRestoreDirect(msg, rerender); rerender();
+  });
+  document.getElementById('set-drive-disconnect')?.addEventListener('click', async () => {
+    await driveDisconnect(msg); rerender();
+  });
   const file = document.getElementById('set-file');
   document.getElementById('set-import').addEventListener('click', () => file.click());
   document.getElementById('set-drive-restore').addEventListener('click', () => {
@@ -668,19 +1238,99 @@ function showSettings(backTo) {
     if (chosen) importAnki(chosen, msg, rerender);
   });
   document.getElementById('set-undo')?.addEventListener('click', async () => {
-    if (!await confirmDialog('Voltar ao snapshot automático guardado antes da última ação destrutiva?', 'Restaurar snapshot')) return;
+    if (!await confirmDialog('Voltar ao snapshot completo guardado antes da última ação destrutiva?', 'Restaurar snapshot')) return;
     if (restoreSnapshot()) { showToast('Snapshot restaurado.'); rerender(); }
     else msg.textContent = 'Não consegui restaurar o snapshot.';
   });
   document.getElementById('set-restore').addEventListener('click', async () => {
-    if (!await confirmDialog('Restaurar os dados originais? As inserções manuais e importações deste aparelho serão apagadas. Guardo um snapshot automático antes, para desfazer em Configurações.', 'Apagar e restaurar')) return;
+    if (!await confirmDialog('Restaurar os dados originais? As inserções manuais e importações deste aparelho serão apagadas. Guardo um snapshot completo antes, para desfazer.', 'Apagar e restaurar')) return;
     snapshotBase('antes de restaurar o original');
     if (restoreData()) { showToast('Dados originais restaurados.'); rerender(); }
     else msg.textContent = 'Não consegui carregar o data.json original.';
   });
-  document.getElementById('set-review').addEventListener('click', () => showReview());
-  document.getElementById('set-progress').addEventListener('click', () => showProgress());
-  document.getElementById('set-quickadd').addEventListener('click', () => showQuickAdd());
+  document.getElementById('set-news').addEventListener('click', () => showInfoPage('Novidades da v9.0.0', `
+    <p>Histórico e botão voltar previsíveis, deep links, backup completo com mescla,
+    IDs estáveis e exclusões sem ressurreição.</p>
+    <p>Conta e sincronização com Google Drive direto pela tela oficial do Google;
+    em teste, só contas autorizadas conectam e pode ser preciso reconectar. Drive manual continua disponível.</p>
+    <p>Revisão com graus, progresso histórico, voz separada por idioma, player por frases,
+    busca em textos/exemplos, favoritos/etiquetas e acessibilidade reforçada.</p>`));
+  document.getElementById('set-help').addEventListener('click', () => showInfoPage('Ajuda', `
+    <h3>Backup</h3><p>Salvar backup completo guarda dados, configurações, revisão e progresso.
+    Compartilhar não confirma onde o arquivo foi guardado.</p>
+    <h3>Google Drive</h3><p>Direto usa a tela oficial do Google e a pasta visível My Lexico.
+    Manual usa o seletor do Android ou o arquivo baixado.</p>
+    <h3>Voz</h3><p>Se não houver voz EN/JP, instala uma voz de texto-para-fala no aparelho e testa em Áudio.</p>
+    <h3>Anki e offline</h3><p>Importar .apkg mescla nas categorias. Depois do primeiro acesso,
+    o site instalado funciona offline; o APK já é offline.</p>`));
+  document.getElementById('set-privacy').addEventListener('click', () => showInfoPage('Privacidade', `
+    <p>A base de cada aparelho fica no próprio aparelho. Nada sobe sozinho:
+    backup, compartilhar e Drive só acontecem quando tu tocas.</p>
+    <p>A base publicada em <strong>data.json</strong> é pública no site e no GitHub.
+    Inserções locais, configurações e revisão não são publicadas por isso.</p>
+    <p>Sem analytics e sem anúncios. O diagnóstico copiável não inclui palavras nem textos.</p>
+    <p><a href="privacy.html">Abrir a página pública de privacidade</a></p>`));
+  document.getElementById('set-install').addEventListener('click', async () => {
+    if (window.__lexicoInstallPrompt) {
+      await window.__lexicoInstallPrompt.prompt();
+      window.__lexicoInstallPrompt = null;
+    } else msg.textContent = 'Neste navegador, usa o menu ⋮ ou Compartilhar e escolhe “Adicionar à tela inicial”.';
+  });
+  document.getElementById('set-update').addEventListener('click', async () => {
+    msg.textContent = 'Verificando atualização…';
+    try {
+      const response = await fetch('https://api.github.com/repos/claudeberguy-ops/my-lexico/releases/latest',
+        { headers: { Accept: 'application/vnd.github+json' } });
+      if (!response.ok) throw new Error(response.status);
+      const release = await response.json();
+      msg.textContent = release.tag_name === `v${APP_VERSION}`
+        ? `Tu já estás na versão mais recente publicada (${release.tag_name}).`
+        : `Versão publicada: ${release.tag_name}. Abre a release no GitHub para baixar o APK.`;
+    } catch { msg.textContent = 'Não consegui verificar agora. Confere a conexão e tenta de novo.'; }
+  });
+  document.getElementById('set-diagnostic').addEventListener('click', async () => {
+    const diagnostic = [
+      `My Lexico v${APP_VERSION}`, `Aparelho: ${deviceLabel()}`,
+      `Itens/textos: ${countItems(DATA)}`, `Tema: ${SETTINGS.theme}`,
+      `Drive direto: ${driveConfigured() ? (META.drive?.connected ? 'conectado' : 'desconectado') : 'aguardando configuração'}`,
+      `Último backup confirmado: ${fmtDateTime(META.lastBackupAt)}`,
+      `Último erro local: ${META.lastError?.message || 'nenhum'}`
+    ].join('\n');
+    try { await navigator.clipboard.writeText(diagnostic); msg.textContent = 'Diagnóstico copiado, sem conteúdo da base.'; }
+    catch { msg.textContent = diagnostic; }
+  });
+}
+function showInfoPage(title, body) {
+  stopAudio();
+  app.innerHTML = `<div class="book"><section class="page">
+    <header class="cat-head"><button class="back" id="info-back">${ICON.back} voltar</button>
+      <span class="head-brand">My Lexico</span><span class="head-spacer"></span></header>
+    <div class="menu-head"><p class="menu-kicker">My Lexico · v${APP_VERSION}</p>
+      <h1 class="page-title">${esc(title)}</h1></div>
+    <article class="info-body">${body}</article>
+    </section>${bottomNav(lang || 'home')}</div>`;
+  document.getElementById('info-back').addEventListener('click', () => goBack(() => showSettings()));
+}
+async function maybeShowOnboarding() {
+  if (SETTINGS.onboardingSeen || !DATA) return;
+  const choice = await choiceDialog(
+    `<p><strong>Bem-vindo ao My Lexico.</strong></p>
+     <p class="anki-preview-note">Cada aparelho tem a própria base. Escolhe um idioma,
+     adiciona a primeira palavra e faz um backup completo em Configurações.
+     A base publicada de exemplo é pública; tuas inserções locais não sobem sozinhas.</p>`,
+    [{ value: 'start', label: 'Começar', primary: true },
+     { value: 'settings', label: 'Ver backup' }]);
+  SETTINGS.onboardingSeen = true; saveSettings();
+  if (choice === 'settings') showSettings();
+}
+function handleSharedText() {
+  const params = new URLSearchParams(location.search);
+  const shared = params.get('text') || params.get('shared_text') || '';
+  if (shared) showQuickAdd({ text: shared });
+  try {
+    const nativeShared = window.AndroidLexico?.getSharedText?.();
+    if (nativeShared) showQuickAdd({ text: nativeShared });
+  } catch { /* sem texto compartilhado */ }
 }
 
 const ICON = {
@@ -746,7 +1396,7 @@ function speakOnce(text, lk) {
   const speechLang = DATA?.languages?.[lk]?.speechLang || (lk === 'ja' ? 'ja-JP' : 'en-US');
   try {
     if (window.AndroidLexico?.speakRate) {
-      window.AndroidLexico.speakRate(0, text, speechLang, SETTINGS.audioRate, SETTINGS.voice || '');
+      window.AndroidLexico.speakRate(0, text, speechLang, SETTINGS.audioRate, (lk === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn) || SETTINGS.voice || '');
       return true;
     }
     if (window.AndroidLexico?.speak) { window.AndroidLexico.speak(0, text, speechLang); return true; }
@@ -755,7 +1405,8 @@ function speakOnce(text, lk) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = speechLang; u.rate = SETTINGS.audioRate;
-  const voice = speechSynthesis.getVoices().find(v => v.name === SETTINGS.voice)
+  const chosenVoice = lk === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn;
+  const voice = speechSynthesis.getVoices().find(v => v.name === chosenVoice)
     || speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith(speechLang.slice(0, 2)));
   if (voice) u.voice = voice;
   speechSynthesis.speak(u);
@@ -763,30 +1414,42 @@ function speakOnce(text, lk) {
 }
 
 /* ---------- revisão do dia (repetição espaçada leve) ---------- */
-const reviewKey = (lk, catId, term) => `${lk}|${catId}|${term.toLowerCase()}`;
+const reviewKey = (lk, catId, term, item = null) => item?.id || `${lk}|${catId}|${term.toLowerCase()}`;
 function allReviewItems() {
   const out = [];
   for (const lk of ['en', 'ja']) {
     const L = DATA.languages[lk];
     for (const c of L.categories) for (const i of c.items || [])
-      out.push({ lk, cat: c, item: i, key: reviewKey(lk, c.id, i.term) });
+      out.push({ lk, cat: c, item: i, key: reviewKey(lk, c.id, i.term, i), legacyKey: `${lk}|${c.id}|${i.term.toLowerCase()}` });
   }
   return out;
 }
 function reviewQueue() {
   const today = todayKey();
   const all = allReviewItems();
+  for (const x of all) {
+    if (!META.review[x.key] && META.review[x.legacyKey]) {
+      META.review[x.key] = META.review[x.legacyKey];
+      delete META.review[x.legacyKey];
+    }
+  }
   const due = all.filter(x => {
     const m = META.review[x.key];
     return m && m.next && m.next <= today;
   });
   const fresh = all.filter(x => !META.review[x.key] && !x.item.learned)
     .slice(0, SETTINGS.reviewNew || 10);
-  return [...due, ...fresh];
+  return [...due, ...fresh].slice(0, SETTINGS.reviewLimit || 30);
 }
 const REVIEW_INTERVALS = [1, 3, 7, 14, 30, 60];
 function showReview(queue = null, idx = 0, done = 0) {
+  setRoute('#/review');
   stopAudio();
+  if (!queue && META.reviewSession?.keys?.length) {
+    const byKey = new Map(allReviewItems().map(x => [x.key, x]));
+    const resumed = META.reviewSession.keys.map(k => byKey.get(k)).filter(Boolean);
+    if (resumed.length) { queue = resumed; idx = Math.min(META.reviewSession.idx || 0, resumed.length); done = META.reviewSession.done || idx; }
+  }
   queue = queue || reviewQueue();
   const total = queue.length;
   const current = queue[idx] || null;
@@ -820,10 +1483,13 @@ function showReview(queue = null, idx = 0, done = 0) {
         ${current.item.sentence ? `<div class="dict-sec"><h3>Exemplo</h3><p class="sentence">“${esc(current.item.sentence)}”</p>
           ${current.item.sentenceTranslation || current.item.sentenceMeaning
             ? `<p class="sentence-meaning">${esc(current.item.sentenceTranslation || current.item.sentenceMeaning)}</p>` : ''}</div>` : ''}
-        <div class="f-actions">
-          <button class="save-btn" id="rev-learned">Aprendi</button>
-          <button class="cancel-btn" id="rev-later">Revisar depois</button>
+        <div class="review-grades" role="group" aria-label="Como foi a revisão">
+          <button data-grade="again">Errei</button>
+          <button data-grade="hard">Difícil</button>
+          <button data-grade="good" class="primary">Bom</button>
+          <button data-grade="easy">Fácil</button>
         </div>
+        <div class="item-tools"><button id="rev-pause">Pausar sessão</button></div>
       </div>
     </article>`
     : `<p class="empty">${done ? `Sessão fechada: <strong>${done}</strong> ${done === 1 ? 'item revisado' : 'itens revisados'}.` : 'A fila de hoje está vazia.'}</p>
@@ -837,23 +1503,35 @@ function showReview(queue = null, idx = 0, done = 0) {
     document.getElementById('rev-answer').hidden = false;
     e.currentTarget.hidden = true;
   });
-  const grade = learned => {
+  const grade = value => {
     const m = META.review[current.key] || { reps: 0 };
-    const reps = learned ? (m.reps || 0) + 1 : 0;
-    const days = learned ? REVIEW_INTERVALS[Math.min(reps - 1, REVIEW_INTERVALS.length - 1)] : 1;
+    const reps = value === 'again' ? 0 : (m.reps || 0) + 1;
+    const days = Core.reviewInterval(value, Math.max(1, reps));
     const next = new Date(); next.setDate(next.getDate() + days);
     META.review[current.key] = {
-      last: todayKey(), next: todayKey(next), reps,
-      state: learned ? 'aprendido' : 'revisar'
+      last: todayKey(), next: todayKey(next), reps, grade: value,
+      state: value === 'again' ? 'revisar' : 'aprendido'
     };
     META.studyDays[todayKey()] = (META.studyDays[todayKey()] || 0) + 1;
+    const history = META.progressHistory[todayKey()] || { total: 0, again: 0, hard: 0, good: 0, easy: 0 };
+    history.total++; history[value] = (history[value] || 0) + 1;
+    META.progressHistory[todayKey()] = history;
+    META.reviewSession = { keys: queue.map(x => x.key), idx: idx + 1, done: done + 1,
+      at: new Date().toISOString() };
     saveMeta();
-    current.item.learned = learned;
+    current.item.learned = value !== 'again';
     saveLocal();
+    if (idx + 1 >= queue.length) META.reviewSession = null;
+    saveMeta();
     showReview(queue, idx + 1, done + 1);
   };
-  document.getElementById('rev-learned').addEventListener('click', () => grade(true));
-  document.getElementById('rev-later').addEventListener('click', () => grade(false));
+  app.querySelectorAll('[data-grade]').forEach(b =>
+    b.addEventListener('click', () => grade(b.dataset.grade)));
+  document.getElementById('rev-pause')?.addEventListener('click', () => {
+    META.reviewSession = { keys: queue.map(x => x.key), idx, done, at: new Date().toISOString() };
+    saveMeta(); showToast('Sessão pausada. Ela continua daqui quando voltares.');
+    lang ? showMenu() : showHome();
+  });
 }
 
 /* ---------- progresso simples ---------- */
@@ -865,6 +1543,7 @@ function studyStreak() {
   return streak;
 }
 function showProgress() {
+  setRoute('#/progress');
   stopAudio();
   const totals = langTotals();
   const reviewedToday = META.studyDays[todayKey()] || 0;
@@ -894,6 +1573,21 @@ function showProgress() {
       <div><strong>${queue}</strong><span>na fila de revisão</span></div>
       <div><strong>${streak}</strong><span>${streak === 1 ? 'dia de sequência' : 'dias de sequência'}</span></div>
     </div>
+    <section class="set-section"><h2 class="set-section-title">Últimos 7 dias</h2>
+      ${Array.from({ length: 7 }, (_, offset) => {
+        const d = new Date(); d.setDate(d.getDate() - (6 - offset));
+        const key = todayKey(d), h = META.progressHistory[key] || {};
+        return `<div class="set-row"><div class="set-row-txt"><span class="set-row-title">${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>
+          <span class="set-row-desc">Errei ${h.again || 0} · Difícil ${h.hard || 0} · Bom ${h.good || 0} · Fácil ${h.easy || 0}</span></div>
+          <span class="set-row-value">${h.total || META.studyDays[key] || 0}</span></div>`;
+      }).join('')}
+      <div class="set-row"><div class="set-row-txt"><span class="set-row-title">Previsão de amanhã</span>
+      <span class="set-row-desc">Itens vencendo amanhã, sem contar os novos.</span></div>
+      <span class="set-row-value">${allReviewItems().filter(x => {
+        const d = new Date(); d.setDate(d.getDate() + 1);
+        return META.review[x.key]?.next === todayKey(d);
+      }).length}</span></div>
+    </section>
     <section class="set-section"><h2 class="set-section-title">English · ${totals.en} itens</h2>${catRows('en')}</section>
     <section class="set-section"><h2 class="set-section-title">日本語 · Japonês · ${totals.ja} itens</h2>${catRows('ja')}</section>
     <div class="item-tools"><button id="prog-review">${ICON.cards} Abrir revisão do dia</button></div>
@@ -910,23 +1604,46 @@ function detectCandidates(text, lk) {
   const L = DATA.languages[lk];
   const known = new Set();
   for (const c of L.categories) for (const i of c.items || []) known.add(i.term.toLowerCase());
-  let tokens;
+  const counts = new Map();
+  const add = (term, context = '') => {
+    const clean = String(term || '').trim().replace(/^[-']+|[-']+$/g, '');
+    const key = clean.toLowerCase();
+    if (!clean || known.has(key) || QUICK_STOP.has(key)) return;
+    const current = counts.get(key) || { term: clean, count: 0, context };
+    current.count++; if (!current.context && context) current.context = context;
+    counts.set(key, current);
+  };
   if (lk === 'ja') {
-    tokens = String(text).match(/[\u3040-\u30ff\u4e00-\u9fff]{2,}/g) || [];
+    for (const sentence of sentencesOf(String(text))) {
+      const runs = sentence.match(/[\u3040-\u30ff\u4e00-\u9fff]{2,}/g) || [];
+      runs.forEach(run => {
+        add(run, sentence);
+        if (run.length > 4) add(run.slice(0, Math.min(6, run.length)), sentence);
+      });
+    }
   } else {
-    tokens = (String(text).toLowerCase().match(/[a-zà-ÿ][a-zà-ÿ'-]{2,}/g) || [])
-      .map(t => t.replace(/^[-']+|[-']+$/g, ''));
+    const sentences = sentencesOf(String(text));
+    for (const sentence of sentences) {
+      const tokens = (sentence.toLowerCase().match(/[a-zà-ÿ][a-zà-ÿ'-]{1,}/g) || [])
+        .map(t => t.replace(/^[-']+|[-']+$/g, ''));
+      tokens.forEach((token, index) => {
+        if (token.length >= 3) add(token, sentence);
+        const bigram = tokens.slice(index, index + 2).join(' ');
+        const trigram = tokens.slice(index, index + 3).join(' ');
+        if (index + 1 < tokens.length && !QUICK_STOP.has(tokens[index]) &&
+            /^(up|down|out|off|on|in|away|back|over|through|with|for|to)$/.test(tokens[index + 1]))
+          add(bigram, sentence);
+        if (index + 2 < tokens.length && tokens[index + 1] === 'to') add(trigram, sentence);
+      });
+    }
   }
-  const seen = new Set(), out = [];
-  for (const t of tokens) {
-    const key = t.toLowerCase();
-    if (!t || seen.has(key) || known.has(key) || QUICK_STOP.has(key)) continue;
-    seen.add(key); out.push(t);
-    if (out.length >= 60) break;
-  }
-  return out;
+  return [...counts.values()]
+    .sort((a, b) => b.count - a.count || b.term.length - a.term.length || a.term.localeCompare(b.term))
+    .slice(0, 60)
+    .map(x => x.term);
 }
 function showQuickAdd(state = {}) {
+  setRoute('#/quickadd', !!state.candidates);
   stopAudio();
   const lk = state.lk || lang || 'en';
   const cats = DATA.languages[lk].categories.filter(c => c.type !== 'texts');
@@ -1000,8 +1717,9 @@ function showQuickAdd(state = {}) {
       if (!document.querySelector(`[data-qa-check="${i}"]`)?.checked) return;
       if (findVocab(DATA.languages[lk], t)) return;
       const meaning = document.querySelector(`[data-qa-meaning="${i}"]`)?.value.trim() || '';
-      const item = { term: t, meaning: meaning || '(significado a preencher)',
-        sentence: '', anki: false, learned: false };
+      const item = { id: Core.stableId('item', lk, cat.id, t), term: t,
+        meaning: meaning || '(significado a preencher)',
+        sentence: '', anki: false, learned: false, favorite: false, tags: [] };
       (cat.items = cat.items || []).push(item);
       added++;
       if (!meaning && !firstBlank) firstBlank = item;
@@ -1015,6 +1733,109 @@ function showQuickAdd(state = {}) {
       firstBlank ? () => showItemForm(cat, firstBlank) : null);
   });
 }
+
+
+/* ---------- navegação com histórico, deep links e restauração ---------- */
+let currentRoute = '#/home';
+let routeStack = [];
+let restoringRoute = false;
+const ROUTE_KEY = 'my-lexico-route-v1';
+function routeScrollKey(route) { return `my-lexico-scroll:${route}`; }
+function rememberScroll() {
+  try { sessionStorage.setItem(routeScrollKey(currentRoute), String(window.scrollY || 0)); } catch {}
+  try { localStorage.setItem(ROUTE_KEY, currentRoute); } catch {}
+}
+function restoreScroll(route) {
+  let y = 0;
+  try { y = Number(sessionStorage.getItem(routeScrollKey(route)) || 0); } catch {}
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
+function setRoute(route, replace = false) {
+  if (!route) return;
+  rememberScroll();
+  const same = route === currentRoute;
+  currentRoute = route;
+  try { localStorage.setItem(ROUTE_KEY, route); } catch {}
+  if (restoringRoute) return;
+  const state = { route, depth: routeStack.length };
+  try {
+    if (replace || same) history.replaceState(state, '', route);
+    else { routeStack.push(route); history.pushState(state, '', route); }
+  } catch { /* WebView antigo: pilha interna abaixo continua valendo */ }
+  if (!replace && !same && routeStack[routeStack.length - 1] !== route) routeStack.push(route);
+  restoreScroll(route);
+}
+function goBack(fallback) {
+  rememberScroll();
+  if (routeStack.length > 1) {
+    routeStack.pop();
+    const route = routeStack[routeStack.length - 1];
+    restoringRoute = true;
+    try { history.back(); } catch { dispatchRoute(route); }
+    setTimeout(() => { restoringRoute = false; }, 0);
+    return true;
+  }
+  if (fallback) { fallback(); return true; }
+  return false;
+}
+window.__lexicoBack = () => {
+  if (document.querySelector('.modal-back')) {
+    document.querySelector('.modal-back .modal-cancel')?.click();
+    return true;
+  }
+  return goBack(null);
+};
+function categoryById(lk, id) { return DATA?.languages?.[lk]?.categories.find(c => c.id === id); }
+function dispatchRoute(route) {
+  if (!DATA) return;
+  const clean = String(route || '#/home').replace(/^#/, '');
+  const [path, queryString = ''] = clean.split('?');
+  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const query = new URLSearchParams(queryString);
+  restoringRoute = true;
+  try {
+    if (!parts.length || parts[0] === 'home') showHome(false);
+    else if (parts[0] === 'choose') showHome(true);
+    else if (parts[0] === 'settings') showSettings();
+    else if (parts[0] === 'review') showReview();
+    else if (parts[0] === 'progress') showProgress();
+    else if (parts[0] === 'quickadd') showQuickAdd({ text: query.get('text') || '' });
+    else if (parts[0] === 'search') {
+      if (query.get('lang')) lang = query.get('lang');
+      showSearch(query.get('q') || '', { lk: query.get('lang') || lang || 'all', cat: 'all', state: 'all' });
+    } else if (['en', 'ja'].includes(parts[0])) {
+      lang = parts[0];
+      if (parts[1] === 'texts') {
+        textIndex = Math.max(0, Number(parts[2] || 0));
+        parts[2] == null ? showTextList() : showText();
+      } else if (parts[1]) {
+        const cat = categoryById(lang, parts[1]);
+        if (cat?.type === 'texts') showTextList();
+        else if (cat) showCategory(cat, query.get('letter') || null, query.get('selected') || null);
+        else showMenu();
+      } else showMenu();
+    } else showHome(false);
+  } finally {
+    currentRoute = route || '#/home';
+    if (!routeStack.length || routeStack[routeStack.length - 1] !== currentRoute)
+      routeStack.push(currentRoute);
+    restoringRoute = false;
+    restoreScroll(currentRoute);
+  }
+}
+window.addEventListener('popstate', event => {
+  const route = event.state?.route || location.hash || '#/home';
+  if (routeStack.length > 1 && routeStack[routeStack.length - 1] !== route) routeStack.pop();
+  dispatchRoute(route);
+});
+window.addEventListener('hashchange', () => {
+  if (!restoringRoute && location.hash && location.hash !== currentRoute) dispatchRoute(location.hash);
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && DATA) {
+    e.preventDefault(); showSearch();
+  }
+});
 
 /* navegação inferior discreta (v7): início, idiomas e busca */
 function bottomNav(active = '') {
@@ -1031,7 +1852,11 @@ document.addEventListener('click', e => {
   const nav = b.dataset.nav;
   if (nav === 'home') showHome();
   else if (nav === 'en' || nav === 'ja') { lang = nav; textIndex = 0; showMenu(); }
-  else if (nav === 'search') { lang ? showSearch() : showHome(true); }
+  else if (nav === 'search') showSearch('', { lk: lang || 'all', cat: 'all', state: 'all' });
+});
+document.addEventListener('click', e => {
+  if (e.target.closest?.('[data-empty-quickadd]')) showQuickAdd();
+  if (e.target.closest?.('[data-empty-settings]')) showSettings();
 });
 function setPlayBtn(icon, label) {
   const btn = document.getElementById('play');
@@ -1059,6 +1884,7 @@ function langTotals() {
   return { en: total(DATA.languages.en), ja: total(DATA.languages.ja) };
 }
 function showHome(choosing = false) {
+  setRoute(choosing ? '#/choose' : '#/home');
   stopAudio(); lang = null;
   const totals = langTotals();
   if (!choosing) {
@@ -1093,12 +1919,17 @@ function showHome(choosing = false) {
         <p class="about">Palavras, collocations, chunks, phrasal verbs, idioms e textos
         com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
         <button class="open-btn" id="open">Abrir o dicionário ${ICON.next}</button>
-        <p class="cover-settings"><button id="cover-settings">${ICON.gear} Configurações</button></p>
+        ${SETTINGS.backupReminder && META.lastChangeAt &&
+          (!META.lastBackupAt || META.lastChangeAt > META.lastBackupAt)
+          ? `<p class="backup-reminder">Há alterações sem backup confirmado.
+             <button id="cover-backup">Fazer backup</button></p>` : ''}
+        <p class="cover-settings"><button id="cover-settings">${ICON.gear} Configurações</button> · <a href="privacy.html">Privacidade</a></p>
         <p class="cover-foot"><span>dicionário pessoal</span><span class="sep">·</span><span>v${APP_VERSION}</span></p>
       </section>
       ${bottomNav('home')}
     </div>`;
     document.getElementById('cover-settings')?.addEventListener('click', () => showSettings(() => showHome()));
+    document.getElementById('cover-backup')?.addEventListener('click', () => showSettings(() => showHome()));
     document.getElementById('open').addEventListener('click', () => showHome(true));
     document.getElementById('cover-plus').addEventListener('click', () => showHome(true));
     app.querySelectorAll('[data-cover-lang]').forEach(b =>
@@ -1161,6 +1992,7 @@ const CAT_ICON = {
 };
 
 function showMenu() {
+  setRoute(`#/${lang}`);
   stopAudio();
   const L = DATA.languages[lang];
   const cats = L.categories;
@@ -1213,6 +2045,7 @@ function bindSearch() {
 }
 /* ---------- busca global com filtros e recentes ---------- */
 function showSearch(query = '', filters = null) {
+  setRoute(`#/search?lang=${encodeURIComponent(filters?.lk || lang || 'all')}&q=${encodeURIComponent(query)}`, true);
   stopAudio();
   filters = filters || { lk: lang || 'en', cat: 'all', state: 'all' };
   const searchLangs = filters.lk === 'all' ? ['en', 'ja'] : [filters.lk];
@@ -1230,14 +2063,26 @@ function showSearch(query = '', filters = null) {
         for (const item of cat.items || []) {
           if (filters.state === 'learned' && !item.learned) continue;
           if (filters.state === 'learning' && item.learned) continue;
-          if ([item.term, item.reading, item.meaning, item.definition, item.base]
-              .some(v => v && fold(v).includes(q)))
-            hits.push({ lk, cat, item, exact: fold(item.term) === q });
+          if (filters.state === 'favorite' && !item.favorite) continue;
+          const result = Core.searchScore(query, [item.term, item.reading, item.meaning,
+            item.definition, item.base, item.headword, item.sentence,
+            item.sentenceTranslation, item.sentenceMeaning, ...(item.collocations || []),
+            ...(item.chunks || []), ...(item.tags || []), item.note]);
+          if (result) hits.push({ lk, cat, item, ...result, kind: 'item' });
         }
       }
+      if (filters.cat === 'all' || filters.cat === `${lk}:texto-com-audio`) {
+        (L.texts || []).forEach((text, index) => {
+          const result = Core.searchScore(query, [text.title, text.text, ...(text.newWords || [])]);
+          if (result) hits.push({ lk, cat: { id: 'texto-com-audio', title: 'Texto com áudio' },
+            item: { term: text.title, meaning: result.snippet, learned: !!text.studied },
+            text, textIndex: index, ...result, kind: 'text' });
+        });
+      }
     }
-    hits.sort((a, b) => (b.exact - a.exact) ||
+    hits.sort((a, b) => b.score - a.score ||
       a.item.term.localeCompare(b.item.term, a.lk === 'ja' ? 'ja' : 'en'));
+    hits = hits.slice(0, 100);
   }
   const recents = META.recentSearches || [];
   app.innerHTML = `
@@ -1277,6 +2122,7 @@ function showSearch(query = '', filters = null) {
             <option value="all" ${filters.state === 'all' ? 'selected' : ''}>Todos</option>
             <option value="learned" ${filters.state === 'learned' ? 'selected' : ''}>Aprendidos</option>
             <option value="learning" ${filters.state === 'learning' ? 'selected' : ''}>Não aprendidos</option>
+            <option value="favorite" ${filters.state === 'favorite' ? 'selected' : ''}>Favoritos</option>
           </select></label>
         <button class="search-clear" id="sf-clear">Limpar filtros</button>
       </div>
@@ -1291,11 +2137,12 @@ function showSearch(query = '', filters = null) {
       <div class="search-results" aria-live="polite">
         ${!q ? '<p class="empty">Digite para buscar em tudo que tu já salvaste.</p>'
           : hits.length ? `<p class="search-count">${plural(hits.length, 'resultado', 'resultados')}</p>` +
-            hits.map(({ lk, cat, item }) => `
-            <button class="word-row search-row" data-lk="${lk}" data-cat="${esc(cat.id)}" data-term="${esc(item.term)}">
-              <span class="search-term">${esc(item.term)}${item.reading ? ` <span class="pron">${esc(item.reading)}</span>` : ''}</span>
-              <span class="search-meta">${lk === 'en' ? 'English' : '日本語'} · ${esc(cat.title)}${item.learned ? ' · aprendido' : ''}</span>
-              <span class="search-meaning">${esc(item.meaning)}</span>
+            hits.map(({ lk, cat, item, snippet, kind, textIndex }) => `
+            <button class="word-row search-row" data-lk="${lk}" data-cat="${esc(cat.id)}"
+              data-term="${esc(item.term)}" data-kind="${kind}" data-text-index="${textIndex ?? ''}">
+              <span class="search-term" lang="${lk === 'ja' ? 'ja' : 'en'}">${esc(item.term)}${item.reading ? ` <span class="pron">${esc(item.reading)}</span>` : ''}${item.favorite ? ' ★' : ''}</span>
+              <span class="search-meta">${lk === 'en' ? 'English' : '日本語'} · ${esc(cat.title)}${item.learned ? ' · aprendido' : ''}${item.tags?.length ? ` · ${item.tags.map(esc).join(', ')}` : ''}</span>
+              <span class="search-meaning">${esc(snippet || item.meaning)}</span>
             </button>`).join('')
           : `<p class="empty">Nada encontrado para “${esc(query.trim())}” com esses filtros.</p>`}
       </div>
@@ -1338,6 +2185,7 @@ function showSearch(query = '', filters = null) {
   document.querySelectorAll('.search-row').forEach(b => b.addEventListener('click', () => {
     remember(query);
     lang = b.dataset.lk;
+    if (b.dataset.kind === 'text') { textIndex = Number(b.dataset.textIndex || 0); showText(); return; }
     const cat = DATA.languages[lang].categories.find(c => c.id === b.dataset.cat);
     const item = cat.items.find(i => i.term === b.dataset.term);
     if (['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id)) {
@@ -1381,6 +2229,7 @@ function initialKey(item, cat = null) {
 }
 
 function showCategory(cat, letter = null, selected = null) {
+  setRoute(`#/${lang}/${cat.id}${letter || selected ? `?${new URLSearchParams({ ...(letter ? {letter} : {}), ...(selected ? {selected} : {}) })}` : ''}`);
   stopAudio();
   if (['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id)) return showFlowCategory(cat, letter, selected);
   const items = [...(cat.items || [])].sort(compareItems);
@@ -1408,9 +2257,16 @@ function showCategory(cat, letter = null, selected = null) {
       </nav>
       <ul class="word-list">
         ${visible.length ? '' : '<li class="empty-note">Nada com essa letra ainda.</li>'}
-        ${visible.map(i => `<li><button data-term="${esc(i.term)}" ${current && i.term === current.term ? 'aria-current="true"' : ''}
-          class="${current && i.term === current.term ? 'sel' : ''}">${esc(i.term)}</button></li>`).join('')}
+        ${visible.map(i => `<li><label class="batch-check" hidden><input type="checkbox" data-batch-id="${esc(i.id)}" aria-label="Selecionar ${esc(i.term)}"></label><button data-term="${esc(i.term)}" ${current && i.term === current.term ? 'aria-current="true"' : ''}
+          class="${current && i.term === current.term ? 'sel' : ''}">${i.favorite ? '★ ' : ''}${esc(i.term)}</button></li>`).join('')}
       </ul>` : ''}
+      ${items.length ? `<div class="batch-tools">
+        <button id="batch-toggle" aria-pressed="false">Selecionar vários</button>
+        <span id="batch-actions" hidden>
+          <button data-batch="learned">Marcar aprendidos</button>
+          <button data-batch="favorite">Favoritar</button>
+          <button data-batch="delete" class="danger">Apagar</button>
+        </span></div>` : ''}
       <article class="detail">
         ${current ? `
           <div class="cat-tag">${esc(cat.title)}</div>
@@ -1424,14 +2280,17 @@ function showCategory(cat, letter = null, selected = null) {
           ${current.sentenceMeaning && !current.sentenceTranslation ? `<p class="sentence-meaning">${esc(current.sentenceMeaning)}</p>` : ''}
           ${current.collocations?.length ? `<div class="dict-sec"><h3>Collocations</h3><p class="collocs">${current.collocations.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
           ${current.chunks?.length ? `<div class="dict-sec"><h3>Chunks</h3><p class="collocs">${current.chunks.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
-          <p class="anki">Está no Anki: ${current.anki ? 'Sim' : 'Não'}${current.learned ? ' · <span class="learned-tag">já aprendi ✓</span>' : ''}</p>
+          <p class="anki">Está no Anki: ${current.anki ? 'Sim' : 'Não'}${current.learned ? ' · <span class="learned-tag">já aprendi ✓</span>' : ''}${current.favorite ? ' · favorito ★' : ''}${current.tags?.length ? ` · etiquetas: ${current.tags.map(esc).join(', ')}` : ''}</p>
           <div class="item-tools">
             <button id="speak-item">${ICON.phones} Ouvir palavra</button>${current.sentence ? `<button id="speak-example">Ouvir exemplo</button>` : ""}<button id="learned-item">${current.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button>
+            <button id="favorite-item" aria-pressed="${!!current.favorite}">${current.favorite ? '★ favorito' : '☆ favoritar'}</button>
             <button id="edit-item">${ICON.pen} Editar</button>
             <button id="del-item" class="danger">${ICON.trash} Apagar</button>
           </div>`
         : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong>
-             pra escrever o primeiro item, ou importa do Anki nas Opções do menu.</p>`}
+             pra escrever o primeiro item, colar um texto ou importar do Anki em Configurações.</p>
+             <div class="item-tools"><button data-empty-quickadd>Colar texto</button>
+             <button data-empty-settings>Configurações</button></div>`}
       </article>
     </div>
     </section>
@@ -1446,12 +2305,38 @@ function showCategory(cat, letter = null, selected = null) {
     });
     document.getElementById('speak-item').addEventListener('click', () => speakOnce(current.term, lang));
     document.getElementById('speak-example')?.addEventListener('click', () => speakOnce(current.sentence, lang));
+    document.getElementById('favorite-item').addEventListener('click', () => {
+      current.favorite = !current.favorite; saveLocal(); showCategory(cat, letter, current.term);
+    });
     document.getElementById('edit-item').addEventListener('click', () => showItemForm(cat, current));
     document.getElementById('del-item').addEventListener('click', () =>
       deleteWithUndo(`Apagar “${current.term}” de ${cat.title}?`,
-        () => { cat.items = cat.items.filter(i => i !== current); },
+        () => { cat.items = cat.items.filter(i => i !== current); return { item: current, lang, categoryId: cat.id }; },
         () => showCategory(cat, letter)));
   }
+  document.getElementById('batch-toggle')?.addEventListener('click', e => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    e.currentTarget.textContent = on ? 'Cancelar seleção' : 'Selecionar vários';
+    document.getElementById('batch-actions').hidden = !on;
+    app.querySelectorAll('.batch-check').forEach(x => x.hidden = !on);
+  });
+  app.querySelectorAll('[data-batch]').forEach(b => b.addEventListener('click', async () => {
+    const ids = new Set([...app.querySelectorAll('[data-batch-id]:checked')].map(x => x.dataset.batchId));
+    const chosen = (cat.items || []).filter(i => ids.has(i.id));
+    if (!chosen.length) { showToast('Seleciona pelo menos um item.'); return; }
+    if (b.dataset.batch === 'delete') {
+      await deleteWithUndo(`Apagar ${chosen.length} itens de ${cat.title}?`, () => {
+        cat.items = cat.items.filter(i => !ids.has(i.id));
+        return chosen.map(item => ({ item, lang, categoryId: cat.id }));
+      }, () => showCategory(cat, letter));
+      return;
+    }
+    snapshotBase('antes de ação em lote');
+    chosen.forEach(i => { if (b.dataset.batch === 'learned') i.learned = true; else i.favorite = true; });
+    saveLocal(); showCategory(cat, letter, current?.term || null);
+    showToast(`${chosen.length} itens atualizados.`);
+  }));
   app.querySelectorAll('[data-letter]').forEach(b =>
     b.addEventListener('click', () => showCategory(cat, b.dataset.letter || null)));
   app.querySelectorAll('[data-term]').forEach(b =>
@@ -1490,6 +2375,7 @@ function flowInitial(w){
   return (w[0]||'').toUpperCase();
 }
 function showFlowCategory(cat, letter=null, word=null){
+  setRoute(`#/${lang}/${cat.id}${letter || word ? `?${new URLSearchParams({ ...(letter ? {letter} : {}), ...(word ? {selected: word} : {}) })}` : ''}`);
   const items=[...(cat.items||[])].sort(compareItems);
   const letters=lang==='ja'?GOJUON:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   // Se veio o termo inteiro (ex.: voltar do formulário), reduz à palavra pura.
@@ -1509,7 +2395,8 @@ function showFlowCategory(cat, letter=null, word=null){
   app.innerHTML=`<div class="book">${spiral()}${tabsNav(cat.id)}<section class="page flip">
     <header class="cat-head"><button class="back" id="back">${ICON.back} menu</button><h1>${ransom(cat.title)}</h1>${searchBtn()}
     <button class="add-btn" id="add-item">${ICON.plus} Adicionar</button></header>
-    ${items.length ? '' : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item — primeiro a palavra base, depois o item inteiro — ou importa do Anki nas Opções do menu.</p>`}
+    ${items.length ? '' : `<p class="empty">Ainda não tem nada em ${esc(cat.title)}. Toca em <strong>Adicionar</strong> pra escrever o primeiro item — primeiro a palavra base, depois o item inteiro — colar um texto ou importar do Anki em Configurações.</p>
+    <div class="item-tools"><button data-empty-quickadd>Colar texto</button><button data-empty-settings>Configurações</button></div>`}
     ${items.length ? `<div class="flow">
       <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.filter(l=>present.has(l)).map(l=>`<button data-fl="${l}" aria-pressed="${letter===l}" class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
       ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" aria-pressed="${!!(word&&w.toLowerCase()===word.toLowerCase())}" style="animation-delay:${i*45}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}<p class="empty flow-none" id="flow-none" hidden>Nenhuma palavra com esse filtro. Limpa a busca ou escolhe outra letra.</p></div></div>`:''}
@@ -1537,7 +2424,7 @@ function showFlowCategory(cat, letter=null, word=null){
   app.querySelectorAll('[data-learned]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.learned); it.learned=!it.learned; saveLocal(); showFlowCategory(cat,letter,word);}));
   app.querySelectorAll('[data-speak]').forEach(b=>b.addEventListener('click',()=>speakOnce(b.dataset.speak, lang)));
   app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
-  app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); deleteWithUndo(`Apagar “${it.term}”?`,()=>{cat.items=cat.items.filter(i=>i!==it);},()=>showFlowCategory(cat,letter,word));}));
+  app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); deleteWithUndo(`Apagar “${it.term}”?`,()=>{cat.items=cat.items.filter(i=>i!==it);return {item:it,lang,categoryId:cat.id};},()=>showFlowCategory(cat,letter,word));}));
 }
 
 /* ---------- texto com áudio ---------- */
@@ -1556,6 +2443,7 @@ function highlight(text, words) {
 
 /* lista dos textos já estudados: grifar/marcar se foi estudado ou não */
 function showTextList() {
+  setRoute(`#/${lang}/texts`);
   stopAudio();
   const L = DATA.languages[lang];
   const texts = L.texts || [];
@@ -1598,6 +2486,7 @@ function showTextList() {
 }
 
 function showText() {
+  setRoute(`#/${lang}/texts/${textIndex}`);
   stopAudio();
   const L = DATA.languages[lang];
   const texts = L.texts || [];
@@ -1616,7 +2505,9 @@ function showText() {
     </header>
     <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${ransom(t.title, 'ransom-text-title')}</span></h2>
     <div class="text-grid">
-      <p class="study-text">${highlight(t.text, [...unknown, ...(t.userMarks || [])])}</p>
+      <p class="study-text" lang="${lang === 'ja' ? 'ja' : 'en'}">${sentencesOf(t.text).map((sentence, i) =>
+        `<span class="sentence-span" data-sentence="${i}" tabindex="0" role="button"
+          aria-label="Ouvir a partir da frase ${i + 1}">${highlight(sentence, [...unknown, ...(t.userMarks || [])])}</span>`).join(' ')}</p>
       <aside class="new-words">
         <h3>Palavras que eu não sabia</h3>
         ${unknown.length ? `<ul>${unknown.map(w =>
@@ -1660,12 +2551,17 @@ function showText() {
         <button id="prev" title="Texto anterior" aria-label="Texto anterior" ${textIndex === 0 ? 'disabled' : ''}>${ICON.prevTrack}</button>
         <button id="play" class="play-btn" title="Ouvir" aria-label="Ouvir">${ICON.play}</button>
         <button id="restart" title="Ouvir do começo" aria-label="Ouvir do começo">${ICON.phones}</button>
+        <button id="back-sentence" title="Frase anterior" aria-label="Frase anterior">${ICON.prev}</button>
         <button id="fwd" title="Avançar frase" aria-label="Avançar frase">${ICON.fwd}</button>
         <button id="next" title="Próximo texto" aria-label="Próximo texto" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>${ICON.nextTrack}</button>
         <button id="repeat" class="player-mini" aria-pressed="false" title="Repetir o texto ao terminar">Repetir</button><button id="rate" class="player-mini" title="Velocidade da voz">${String(SETTINGS.audioRate).replace(".", ",")}×</button><span class="player-sep" aria-hidden="true"></span>
         <span class="player-title">${esc(t.title)}</span>
-        <span class="player-time" id="ptime">00:00 / ${fmtTime(estMsOf(t.text))}</span>
+        <span class="player-time" id="ptime">00:00 / ~${fmtTime(estMsOf(t.text))} estimado</span>
       </div>
+      <label class="player-seek"><span>Frase</span>
+        <input type="range" id="sentence-seek" min="0" max="${Math.max(0, sentencesOf(t.text).length - 1)}"
+          step="1" value="0" aria-label="Ir para a frase">
+        <span id="sentence-pos">1 de ${sentencesOf(t.text).length}</span></label>
       <div class="voice-note" id="voice-note" hidden>
         <p>Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
         Instala/ativa uma voz ${lang === 'en' ? 'em inglês' : 'em japonês'} nas configurações de
@@ -1693,11 +2589,21 @@ function showText() {
     deleteWithUndo(`Apagar o texto “${t.title}”?`, () => {
       L.texts = L.texts.filter(x => x !== t);
       textIndex = Math.max(0, Math.min(textIndex, L.texts.length - 1));
+      return { text: t, lang, categoryId: 'texto-com-audio' };
     }, showTextList));
   document.getElementById('prev').addEventListener('click', () => { textIndex--; showText(); });
   document.getElementById('next').addEventListener('click', () => { textIndex++; showText(); });
   document.getElementById('play').addEventListener('click', () => togglePlay(t));
   document.getElementById('fwd').addEventListener('click', () => advance(t));
+  document.getElementById('back-sentence').addEventListener('click', () =>
+    speakFrom(t, Math.max(0, (player?.sentenceIdx || 0) - 1)));
+  document.getElementById('sentence-seek').addEventListener('change', e =>
+    speakFrom(t, Number(e.target.value)));
+  app.querySelectorAll('[data-sentence]').forEach(el => {
+    const go = () => speakFrom(t, Number(el.dataset.sentence));
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
   document.getElementById('restart').addEventListener('click', () => speakFrom(t, 0));
   const repBtn = document.getElementById('repeat');
   repBtn.classList.toggle('sel', !!window.__lexicoRepeat);
@@ -1767,8 +2673,9 @@ function showText() {
     let hit = findVocab(L, ph);
     if (!hit) {
       const cat = chosenCat();
-      const item = { term: ph, meaning: meaning || '(significado a preencher)', sentence: '',
-        anki: false, learned, fromText: t.title };
+      const item = { id: Core.stableId('item', lang, cat.id, ph), term: ph,
+        meaning: meaning || '(significado a preencher)', sentence: '',
+        anki: false, learned, favorite: false, tags: [], fromText: t.title };
       (cat.items = cat.items || []).push(item);
       hit = { cat, item };
     } else {
@@ -1829,7 +2736,7 @@ function speakFrom(t, sentenceIdx) {
   const totalChars = t.text.length;
   const totalMs = estMsOf(t.text);
   const setBar = frac => { if (bar) bar.style.width = `${Math.min(1, Math.max(0, frac)) * 100}%`; };
-  const setTime = frac => { if (ptime) ptime.textContent = `${fmtTime(totalMs * frac)} / ${fmtTime(totalMs)}`; };
+  const setTime = frac => { if (ptime) ptime.textContent = `${fmtTime(totalMs * frac)} / ~${fmtTime(totalMs)} estimado`; };
   const resetPlayer = msg => {
     if (player?.timer) clearInterval(player.timer);
     player = null;
@@ -1857,6 +2764,12 @@ function speakFrom(t, sentenceIdx) {
       return;
     }
     const s = sentences[player.sentenceIdx];
+    app.querySelectorAll('[data-sentence]').forEach(el =>
+      el.classList.toggle('speaking', Number(el.dataset.sentence) === player.sentenceIdx));
+    const seek = document.getElementById('sentence-seek');
+    if (seek) seek.value = String(player.sentenceIdx);
+    const pos = document.getElementById('sentence-pos');
+    if (pos) pos.textContent = `${player.sentenceIdx + 1} de ${sentences.length}`;
     const started = Date.now();
     const estMs = Math.max(1200, s.length * 75 / SETTINGS.audioRate);
     clearInterval(player.timer);
@@ -1890,7 +2803,7 @@ function speakFrom(t, sentenceIdx) {
       };
       try {
         if (window.AndroidLexico.speakRate)
-          window.AndroidLexico.speakRate(id, s, DATA.languages[lang].speechLang, SETTINGS.audioRate, SETTINGS.voice || '');
+          window.AndroidLexico.speakRate(id, s, DATA.languages[lang].speechLang, SETTINGS.audioRate, (lang === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn) || SETTINGS.voice || '');
         else window.AndroidLexico.speak(id, s, DATA.languages[lang].speechLang);
       }
       catch { voiceError(); }
@@ -1899,7 +2812,7 @@ function speakFrom(t, sentenceIdx) {
     const u = new SpeechSynthesisUtterance(s);
     u.lang = DATA.languages[lang].speechLang;
     u.rate = SETTINGS.audioRate;
-    const voice = speechSynthesis.getVoices().find(v => v.name === SETTINGS.voice)
+    const voice = speechSynthesis.getVoices().find(v => v.name === (lang === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn))
       || speechSynthesis.getVoices()
         .find(v => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
     if (voice) u.voice = voice;
@@ -2019,7 +2932,11 @@ function showItemForm(cat, item) {
     <label class="f-check"><input type="checkbox" name="anki" ${item?.anki ? 'checked' : ''}>
       <span>Está no Anki</span></label>
     <label class="f-check"><input type="checkbox" name="learned" ${item?.learned ? 'checked' : ''}>
-      <span>Já aprendi (não grifa mais nos textos com áudio)</span></label>`);
+      <span>Já aprendi (não grifa mais nos textos com áudio)</span></label>
+    <label class="f-check"><input type="checkbox" name="favorite" ${item?.favorite ? 'checked' : ''}>
+      <span>Favorito</span></label>
+    ${field('Etiquetas', `<input name="tags" autocomplete="off" value="${esc((item?.tags || []).join(', '))}" placeholder="prova, viagem, trabalho">`,
+      'Separadas por vírgula. Não mudam a categoria oficial.')}`);
   const form = document.getElementById('entry-form');
   const back = () => showCategory(cat, null, item?.term || null);
   document.getElementById('f-back').addEventListener('click', back);
@@ -2036,7 +2953,8 @@ function showItemForm(cat, item) {
     if (dup) return formError(`“${term}” já está em ${cat.title}. Edita o item que já existe.`, ['term']);
     const data = { term, meaning, sentence: String(fd.get('sentence') || '').trim(),
       headword: fd.has('headword') ? String(fd.get('headword') || '').trim() : (item?.headword || ''),
-      anki: fd.get('anki') === 'on', learned: fd.get('learned') === 'on' };
+      anki: fd.get('anki') === 'on', learned: fd.get('learned') === 'on',
+      favorite: fd.get('favorite') === 'on', tags: linesOf(String(fd.get('tags') || '')) };
     if (ja) {
       data.reading = String(fd.get('reading') || '').trim();
       data.sentenceMeaning = String(fd.get('sentenceMeaning') || '').trim(); data.type=String(fd.get('type')||'').trim();
@@ -2047,8 +2965,8 @@ function showItemForm(cat, item) {
       if (item?.sentenceMeaning) data.sentenceMeaning = item.sentenceMeaning;
     }
     if (editing) Object.assign(item, data);
-    else (cat.items = cat.items || []).push(data);
-    saveLocal();
+    else { data.id = Core.stableId('item', lang, cat.id, term); (cat.items = cat.items || []).push(data); }
+    ensureData(DATA); saveLocal();
     showCategory(cat, null, term);
   });
 }
@@ -2079,8 +2997,8 @@ function showTextForm(t) {
       anki: fd.get('anki') === 'on', studied: fd.get('studied') === 'on' };
     const L = DATA.languages[lang];
     if (editing) Object.assign(t, data);
-    else { L.texts.push(data); textIndex = L.texts.length - 1; }
-    ensureTextVocab(); saveLocal();
+    else { data.id = Core.stableId('text', lang, 'texto-com-audio', title); L.texts.push(data); textIndex = L.texts.length - 1; }
+    ensureData(DATA); ensureTextVocab(); saveLocal();
     showText();
   });
 }
@@ -2092,11 +3010,18 @@ fetch('data.json')
     ORIGINAL = d;
     DATA = mergePublished(loadLocal(), d);  // base do aparelho + campos novos publicados
     ensureTextVocab(); saveLocal();
-    showHome();
+    const initial = location.hash || localStorage.getItem(ROUTE_KEY) || '#/home';
+    dispatchRoute(initial.startsWith('#/') ? initial : '#/home');
+    maybeShowOnboarding();
+    handleSharedText();
   })
   .catch(() => {
     const local = loadLocal();
-    if (local) { DATA = local; ensureTextVocab(); saveLocal(); showHome(); return; }
+    if (local) {
+      DATA = local; ensureTextVocab(); saveLocal();
+      dispatchRoute(location.hash || localStorage.getItem(ROUTE_KEY) || '#/home');
+      maybeShowOnboarding(); handleSharedText(); return;
+    }
     app.innerHTML = `<p class="empty" style="text-align:center;margin-top:35vh">
       Não consegui carregar o <strong>data.json</strong>.<br>
       Rode o site com um servidor estático (veja o README) em vez de abrir o arquivo direto.</p>`;

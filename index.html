@@ -6,6 +6,13 @@
 <title>My Lexico — Dicionário pessoal</title>
 <meta name="theme-color" content="#ffffff">
 <meta name="description" content="My Lexico: dicionário pessoal de inglês e japonês. Palavras, collocations, chunks, phrasal verbs, idioms e textos com áudio.">
+<meta property="og:title" content="My Lexico — Dicionário pessoal">
+<meta property="og:description" content="Palavras, expressões e textos com áudio em inglês e japonês, by Berg.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://claudeberguy-ops.github.io/my-lexico/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; connect-src 'self' https://www.googleapis.com https://api.github.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -13,46 +20,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>
-/* aplica tema/fonte salvos antes de pintar (sem piscar) */
-try {
-  var st = JSON.parse(localStorage.getItem('my-lexico-settings-v1')) || {};
-  var dark = st.theme === 'dark' ||
-    ((!st.theme || st.theme === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.dataset.font = st.font || 'normal';
-  if (st.reduceMotion) document.documentElement.classList.add('reduce-motion');
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#121212' : '#ffffff';
-} catch (e) { /* primeira visita */ }
-</script>
+<script src="boot.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="app" aria-live="polite">
+<main id="app">
   <p class="loading">Carregando o My Lexico…</p>
 </main>
+<noscript><p style="padding:24px">O My Lexico precisa de JavaScript para abrir o dicionário.</p></noscript>
+<script src="core.js"></script>
+<script src="drive-config.js"></script>
 <script src="anki.js"></script>
 <script src="app.js"></script>
-<script>
-/* PWA: offline depois do primeiro acesso; atualização sem prender em versão velha.
-   No APK (host my-lexico.local) os assets já são offline, sem service worker. */
-if ('serviceWorker' in navigator && location.hostname !== 'my-lexico.local' &&
-    (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').then(function (reg) {
-      reg.addEventListener('updatefound', function () {
-        var sw = reg.installing;
-        if (!sw) return;
-        sw.addEventListener('statechange', function () {
-          if (sw.state === 'installed' && navigator.serviceWorker.controller &&
-              typeof showToast === 'function')
-            showToast('Nova versão do My Lexico disponível.', 'Atualizar',
-              function () { location.reload(); });
-        });
-      });
-    }).catch(function () { /* segue online normalmente */ });
-  });
-}
-</script>
 </body>
 </html>

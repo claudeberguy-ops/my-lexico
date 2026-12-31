@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacidade — My Lexico</title>
+<meta name="description" content="Política de privacidade do My Lexico, dicionário pessoal de inglês e japonês by Berg.">
+<link rel="canonical" href="https://claudeberguy-ops.github.io/my-lexico/privacy.html">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+  :root{color-scheme:light dark}
+  body{margin:0;background:#fff;color:#161616;font-family:Georgia,'Times New Roman',serif;line-height:1.75}
+  main{max-width:720px;margin:0 auto;padding:56px 24px 80px}
+  .kicker{font-family:system-ui,sans-serif;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#b45309;font-weight:700}
+  h1{font-size:clamp(2.2rem,7vw,3.6rem);line-height:1.05;margin:.2em 0}
+  h2{margin-top:2em;font-size:1.35rem}
+  p,li{font-size:1.05rem;color:#333}
+  a{color:#92400e;text-underline-offset:3px}
+  .back{font-family:system-ui,sans-serif}
+  @media(prefers-color-scheme:dark){body{background:#121212;color:#f5f5f5}p,li{color:#ddd}a{color:#fbbf24}}
+</style>
+</head>
+<body>
+<main>
+  <p class="back"><a href="./">← My Lexico</a></p>
+  <p class="kicker">My Lexico · By Berg</p>
+  <h1>Privacidade</h1>
+  <p>O My Lexico é um dicionário pessoal de estudos de inglês e japonês.
+  Esta página explica, sem juridiquês, o que o app guarda e o que ele não faz.</p>
+
+  <h2>Dados no aparelho</h2>
+  <p>Palavras, textos, configurações, revisão e progresso ficam no
+  armazenamento local do navegador ou do aplicativo Android. Inserções feitas
+  só no aparelho não são enviadas automaticamente para nenhum servidor.</p>
+
+  <h2>Base publicada</h2>
+  <p>A versão web é hospedada no GitHub Pages e o repositório é público.
+  A base publicada em <code>data.json</code> pode ser vista por qualquer pessoa
+  com o link. Isso é diferente da base local de cada aparelho.</p>
+
+  <h2>Google Drive</h2>
+  <p>O backup direto no Google Drive é opcional. Ao conectar, o login acontece
+  na tela oficial do Google; o My Lexico nunca pede nem guarda a senha Google.</p>
+  <p>A permissão pedida é somente
+  <code>https://www.googleapis.com/auth/drive.file</code>, que limita o acesso
+  aos arquivos criados ou abertos pelo próprio app. O backup é salvo na pasta
+  visível <strong>My Lexico</strong> do Drive da pessoa, no arquivo
+  <code>my-lexico-backup.json</code>.</p>
+  <p>A sincronização é manual por padrão. O backup automático só funciona se a
+  pessoa ligar essa opção. Em conflito, o app não sobrescreve silenciosamente:
+  ele pede uma escolha. Desconectar remove o acesso neste aparelho e não apaga
+  o arquivo já salvo no Drive.</p>
+  <p>Enquanto o OAuth estiver em teste, somente contas autorizadas como
+  usuárias de teste conseguem conectar, e a autorização pode expirar,
+  exigindo reconectar pela tela oficial do Google.</p>
+
+  <h2>O que o app não faz</h2>
+  <ul>
+    <li>Não usa analytics nem publicidade.</li>
+    <li>Não vende nem compartilha dados pessoais.</li>
+    <li>Não cria conta própria com senha.</li>
+    <li>Não pede acesso amplo ao Google Drive.</li>
+    <li>Não envia a base local sem ação ou autorização da pessoa.</li>
+  </ul>
+
+  <h2>Controle da pessoa</h2>
+  <p>É possível exportar backup completo, importar com prévia, compartilhar
+  notas, restaurar snapshot, desconectar o Google Drive e apagar itens no app.
+  Limpar os dados do navegador/aplicativo apaga a base local daquele aparelho;
+  por isso o backup é recomendado.</p>
+
+  <h2>Contato</h2>
+  <p>Projeto pessoal de Berg. Página inicial:
+  <a href="https://claudeberguy-ops.github.io/my-lexico/">claudeberguy-ops.github.io/my-lexico</a>.</p>
+  <p><small>Última atualização: 30 de dezembro de 2026.</small></p>
+</main>
+</body>
+</html>

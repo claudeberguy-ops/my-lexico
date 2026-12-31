@@ -3,6 +3,46 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v9.0.0 — 2026-12-30
+
+Profissionalização autorizada a partir da análise da v8, preservando
+o layout editorial aprovado. Web e APK juntos; `data.json` não foi
+apagado nem privatizado nesta versão.
+
+- **Navegação**: histórico/pilha interna, voltar Android/navegador
+  previsível, restauração de tela/rolagem/seleção, deep links e
+  restauração de sessão no APK.
+- **Dados**: IDs estáveis com migração, schema versionado, validação
+  profunda, tombstones contra ressurreição, erro de gravação visível
+  e compatibilidade com base/backup antigos.
+- **Backup completo**: envelope com dados, configurações, revisão,
+  progresso, versão, data, aparelho e checksum; prévia de importação,
+  mesclar ou substituir, snapshot, desfazer, histórico local e
+  lembrete discreto. Compartilhar é rotulado como compartilhado, não
+  como salvo confirmado.
+- **Drive direto preparado**: seção Conta e sincronização, pasta
+  visível “My Lexico”, escopo `drive.file`, manual por padrão,
+  automático opcional desligado e conflito sem sobrescrita silenciosa.
+  IDs públicos OAuth configurados em `drive-config.js`, sem client
+  secret. OAuth em Testing: só contas autorizadas conectam, com
+  reautorização elegante quando expirar. Drive manual continua funcional.
+  Privacidade pública em `privacy.html`.
+- **Configurações/UX**: busca nas configurações, contraste AA,
+  foco modal preso/devolvido, alvos de toque maiores, estados vazios
+  acionáveis, zona de risco, onboarding dispensável e Sobre com
+  novidades, privacidade, ajuda, diagnóstico e atualização.
+- **Estudo/áudio/busca**: graus Errei/Difícil/Bom/Fácil, limite total,
+  pausa/retomada, previsão, histórico, vozes EN/JP separadas, player
+  por frases, busca com relevância/fuzzy/trecho, favoritos, etiquetas
+  e ações em lote.
+- **PWA/Android/segurança**: atualização controlada, atalhos,
+  instalação guiada, WebView endurecida, ponte validada, regras de
+  backup Android, ícone adaptativo, compartilhar texto para o app,
+  limites de importação e testes XSS.
+- **Qualidade**: testes versionados, CI, README atualizado, build sem
+  senha de keystore no script, sem gerar chave nova silenciosamente e
+  checksum SHA-256 do APK.
+
 ## v8.0.0 — 2026-12-30
 
 Funções novas aprovadas pelo Berg, com o layout v7.0.0 preservado

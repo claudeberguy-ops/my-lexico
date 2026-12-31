@@ -16,7 +16,7 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
    os dados das planilhas ficam espelhados em [`data.json`](data.json) — quando
    entrar palavra ou texto novo na planilha, o `data.json` é atualizado junto.
 
-## As telas (v8.0)
+## As telas (v9.0)
 
 Visual editorial minimalista, com referência no Journalistic – Micro
 Journal: fundo branco, muito espaço vazio, serifada nos títulos e no
@@ -127,3 +127,57 @@ Versão atual: **v8.0.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CH
 - **Áudio** com velocidade, repetir e escolha de voz; **busca**
   com filtros e recentes.
 - **PWA**: instalável e offline depois do primeiro acesso.
+
+
+## v9.0.0 — profissionalização
+
+- Navegação com histórico interno, voltar previsível, restauração de
+  tela/rolagem e links diretos (`#/review`, `#/search`, `#/settings`,
+  `#/en`, `#/ja` e categorias).
+- IDs estáveis, schema versionado, validação profunda, exclusões que
+  não ressuscitam ao mesclar a base publicada e erro de gravação visível.
+- Backup completo com dados, configurações, revisão, progresso,
+  versão, data, aparelho e checksum; importação com prévia,
+  mescla/substituição, snapshot e desfazer.
+- Busca global com relevância, fuzzy leve, textos, exemplos,
+  expressões, etiquetas e favoritos.
+- Revisão Errei/Difícil/Bom/Fácil, limite total, pausa/retomada,
+  previsão e histórico simples.
+- Vozes EN/JP separadas, player por frases com anterior/próxima,
+  busca por frase e destaque da frase atual.
+- PWA com atualização controlada e atalhos; Android com voltar
+  interno, compartilhar texto para adicionar rápido e WebView endurecida.
+
+### Google Drive
+
+O caminho manual continua funcional: salvar/restaurar pelo seletor
+do Android ou baixar/compartilhar no navegador.
+
+O Drive direto usa pasta visível **My Lexico**, escopo mínimo
+`drive.file`, sincronização manual por padrão e conflito com escolha
+manual. Os IDs públicos OAuth do projeto **My Lexico** estão em
+`drive-config.js` (client ID não é senha; nenhum client secret é usado).
+O OAuth está em **Testing**: somente contas autorizadas como usuárias
+de teste conectam e a autorização pode expirar em 7 dias, exigindo
+reconectar pela tela oficial do Google.
+
+Página inicial: https://claudeberguy-ops.github.io/my-lexico/
+Privacidade: https://claudeberguy-ops.github.io/my-lexico/privacy.html
+
+### Privacidade da base publicada
+
+O repositório e o GitHub Pages são públicos nesta versão. Qualquer
+pessoa com o link pode ver o código e o `data.json` publicado.
+Inserções feitas só no aparelho ficam no armazenamento local e não
+sobem sozinhas. Backup/Drive só acontecem por ação da pessoa, ou
+pela sincronização automática se ela ligar essa opção depois de
+conectar a conta.
+
+### Testes
+
+```bash
+npm test
+```
+
+A CI em `.github/workflows/ci.yml` roda sintaxe, testes do núcleo,
+testes estáticos, validação JSON e varredura básica de segredos.
