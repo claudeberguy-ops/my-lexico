@@ -1,4 +1,4 @@
-/* My Lexico v7.0.0 — editorial minimalista (referência: Journalistic)
+/* My Lexico v8.0.0 (base visual v7.0.0) — editorial minimalista (referência: Journalistic)
    Branco, muito espaço vazio, serifada nos títulos/verbete/texto,
    preto e cinza como base, hairlines claras e um único acento âmbar.
    Sem cartões, sem pílulas, sem sombras, sem cor de fundo. */
@@ -411,3 +411,120 @@ mark{background:var(--mark);color:inherit;padding:0 .1em;border-radius:2px}
   .menu-card-title{font-size:1.18rem}
   .tabs{gap:20px}
 }
+
+/* ---------- v8.0.0: tema escuro, fonte, movimento e novas telas ----------
+   Mesmo sistema editorial v7; só acabamento e funções novas. */
+html{font-size:16px}
+html[data-font="small"]{font-size:14.5px}
+html[data-font="large"]{font-size:18.5px}
+body{font-size:1.03rem}
+html[data-theme="dark"]{
+  --bg:#121212; --bg2:#171717;
+  --ink:#f2f0eb; --ink2:#d8d5cf; --muted:#a9a49b; --faint:#8a857c;
+  --line:#2c2c2c; --line2:#222222;
+  --amber:#e8930c; --amber-text:#f0a832; --amber-soft:#2a2013;
+  --danger:#f28b82; --danger-bg:#2a1715;
+  --mark:#4a3512;
+  color-scheme:dark;
+}
+html[data-theme="dark"] .save-btn,
+html[data-theme="dark"] .modal-ok,
+html[data-theme="dark"] .play-btn{color:#121212}
+html[data-theme="dark"] .toast{background:var(--ink);color:#121212}
+html[data-theme="dark"] input,html[data-theme="dark"] textarea,html[data-theme="dark"] select{background:transparent}
+html.reduce-motion .page,html.reduce-motion .pop-in{animation:none}
+html.reduce-motion *{transition:none!important;scroll-behavior:auto!important}
+
+/* entrada discreta das Configurações na capa e links de estudo no menu */
+.cover-settings{margin:18px 0 0}
+.cover-settings button{display:inline-flex;align-items:center;gap:8px;min-height:44px;
+  color:var(--muted);font-size:.85rem;letter-spacing:.04em}
+.cover-settings button:hover{color:var(--ink)}
+.cover-settings .ic{width:18px;height:18px}
+.study-links{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0 0 26px;
+  padding:12px 0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.study-links button{display:inline-flex;align-items:center;gap:7px;min-height:44px;
+  font-size:.88rem;color:var(--ink2)}
+.study-links button:hover{color:var(--ink)}
+.study-links button span{color:var(--amber-text);font-weight:600}
+.study-links .ic{width:17px;height:17px}
+
+/* ---------- Configurações profissionais ---------- */
+.settings-head{margin-bottom:8px}
+.set-section{margin:30px 0 0}
+.set-section-title{margin:0 0 4px;font-size:.72rem;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--amber-text)}
+.set-note{margin:6px 0 10px;color:var(--muted);font-size:.9rem;max-width:56ch}
+.set-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;
+  padding:13px 2px;border-bottom:1px solid var(--line2);min-height:56px}
+.set-row-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.set-row-title{font-size:.98rem;color:var(--ink)}
+.set-row-desc{font-size:.83rem;color:var(--muted);line-height:1.45}
+.set-row-value{font-size:.88rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.set-row-ic{color:var(--muted);display:grid;place-items:center;width:24px;flex:none}
+.set-row-ic .ic{width:19px;height:19px}
+.set-row-go{color:var(--faint);display:grid;place-items:center;flex:none}
+.set-row-go .ic{width:16px;height:16px}
+button.set-action:hover .set-row-title{color:var(--amber-text)}
+button.set-action:active{background:var(--bg2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;flex:none}
+.seg button{min-height:40px;padding:0 14px;border-radius:999px;font-size:.85rem;color:var(--muted)}
+.seg button.sel{background:var(--ink);color:var(--bg);font-weight:600}
+.switch{width:52px;height:32px;border-radius:999px;border:1px solid var(--line);
+  position:relative;flex:none;transition:background .15s ease}
+.switch span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:var(--faint);transition:transform .15s ease,background .15s ease}
+.switch.on{background:var(--amber-soft);border-color:var(--amber)}
+.switch.on span{transform:translateX(20px);background:var(--amber)}
+.set-select{max-width:46%;min-height:44px;border:none;border-bottom:1px solid var(--line);
+  background:transparent;font-size:.9rem;color:var(--ink)}
+@media(max-width:560px){
+  .set-row{flex-wrap:wrap}
+  .set-row:has(.seg){flex-direction:column;align-items:flex-start;gap:8px}
+  .seg button{padding:0 12px}
+  .set-select{max-width:100%}
+}
+
+/* ---------- revisão, progresso, colar texto ---------- */
+.flashcard{padding:8px 0 0}
+.flash-term{font-family:var(--serif);font-size:clamp(2rem,7vw,2.9rem);line-height:1.15;margin:14px 0 4px}
+.flash-answer{margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.review-progress{margin-top:14px}
+.progress-numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;
+  margin:26px 0 6px;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line2)}
+.progress-numbers div{display:flex;flex-direction:column;gap:2px}
+.progress-numbers strong{font-family:var(--serif);font-size:2.1rem;line-height:1;font-weight:700}
+.progress-numbers span{font-size:.78rem;color:var(--muted);letter-spacing:.03em}
+@media(max-width:560px){.progress-numbers{grid-template-columns:repeat(2,1fr)}}
+.qa-controls{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:560px){.qa-controls{grid-template-columns:1fr}}
+.qa-row{display:flex;align-items:center;gap:14px;padding:10px 2px;border-bottom:1px solid var(--line2)}
+.qa-check{display:flex;align-items:center;gap:10px;min-height:44px;flex:0 1 42%}
+.qa-check input{width:20px;height:20px;accent-color:var(--amber)}
+.qa-term{font-family:var(--serif);font-size:1.08rem}
+.qa-row>input{flex:1;min-width:0;min-height:44px;border:none;border-bottom:1px solid var(--line);
+  background:transparent;padding:6px 2px}
+.qa-row>input:focus{outline:none;border-bottom-color:var(--amber)}
+
+/* ---------- busca com filtros e recentes ---------- */
+.search-filters{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:14px;align-items:end;margin:16px 0 6px}
+@media(max-width:640px){.search-filters{grid-template-columns:1fr 1fr}}
+.search-filters select{width:100%;min-height:44px;border:none;border-bottom:1px solid var(--line);
+  background:transparent;padding:6px 2px}
+.search-clear{min-height:44px;color:var(--amber-text);font-size:.88rem;font-weight:600;white-space:nowrap}
+.recent-searches{margin:18px 0 4px}
+.recent-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.recent-list button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;
+  font-size:.88rem;color:var(--ink2)}
+.recent-list button:hover{border-color:var(--amber);color:var(--ink)}
+.recent-list .recent-clear{border:none;color:var(--muted)}
+.search-row{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;
+  text-align:left;padding:13px 2px;border-bottom:1px solid var(--line2)}
+.search-term{font-family:var(--serif);font-size:1.18rem}
+.search-meta{font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.search-meaning{color:var(--muted);font-size:.92rem}
+.search-count{color:var(--muted);font-size:.88rem;margin:14px 0 2px}
+
+/* player: repetir e velocidade, discretos */
+.player-mini{min-height:44px;padding:0 10px;font-size:.82rem;color:var(--muted);white-space:nowrap}
+.player-mini.sel{color:var(--amber-text);font-weight:700}

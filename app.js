@@ -4,8 +4,51 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '7.0.0';
+const APP_VERSION = '8.0.0';
 let textIndex = 0;
+/* ---------- configurações e metadados (chaves separadas da base) ---------- */
+const SETTINGS_KEY = 'my-lexico-settings-v1';
+const META_KEY = 'my-lexico-meta-v1';
+const SETTINGS = Object.assign(
+  { theme: 'system', font: 'normal', reduceMotion: false, audioRate: 1, voice: '', reviewNew: 10 },
+  (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } })());
+const META = Object.assign(
+  { lastBackupAt: null, lastExportAt: null, lastChangeAt: null, recentSearches: [], review: {}, studyDays: {}, snapshot: null },
+  (() => { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch { return {}; } })());
+function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); } catch {} applySettings(); }
+function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch {} }
+function applySettings() {
+  const dark = SETTINGS.theme === 'dark' ||
+    (SETTINGS.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.font = SETTINGS.font;
+  document.documentElement.classList.toggle('reduce-motion', !!SETTINGS.reduceMotion);
+  document.querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? '#121212' : '#ffffff');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+  if (SETTINGS.theme === 'system') applySettings();
+});
+applySettings();
+function snapshotBase(reason) {
+  if (!DATA) return;
+  META.snapshot = { at: new Date().toISOString(), reason, data: JSON.stringify(DATA) };
+  saveMeta();
+}
+function restoreSnapshot() {
+  if (!META.snapshot?.data) return false;
+  try {
+    const d = JSON.parse(META.snapshot.data);
+    if (!validData(d)) return false;
+    DATA = d; ensureTextVocab(); saveLocal(); textIndex = 0;
+    return true;
+  } catch { return false; }
+}
+const fmtDateTime = iso => iso
+  ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  : 'nunca';
+const todayKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let player = null;        // estado do player de áudio
 
 const GOJUON = ['あ','か','さ','た','な','は','ま','や','ら','わ'];
@@ -27,7 +70,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
 /* busca sem acento/caixa: espirito acha espírito */
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => SETTINGS.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* título em letras recortadas de jornal (só títulos): cada letra um recorte
    com fonte/fundo/rotação variados, legível; layout não muda */
 /* v7.0.0: tipografia editorial limpa — sem letras de recorte */
@@ -67,6 +110,7 @@ function showToast(message, actionLabel = '', onAction = null) {
 /* apaga com confirmação própria e oferece desfazer (restaura a base) */
 async function deleteWithUndo(message, applyDelete, rerender) {
   if (!await confirmDialog(message)) return false;
+  snapshotBase('antes de apagar item');
   const snapshot = JSON.stringify(DATA);
   applyDelete(); saveLocal(); rerender();
   showToast('Apagado.', 'Desfazer', () => { DATA = JSON.parse(snapshot); saveLocal(); rerender(); });
@@ -103,8 +147,16 @@ function loadLocal() {
     return validData(d) ? d : null;
   } catch { return null; }
 }
+let _lastSavedHash = null;
 function saveLocal() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(DATA)); } catch { /* aparelho sem espaço/permissão */ }
+  try {
+    const raw = JSON.stringify(DATA);
+    localStorage.setItem(LS_KEY, raw);
+    if (_lastSavedHash !== null && raw !== _lastSavedHash) {
+      META.lastChangeAt = new Date().toISOString(); saveMeta();
+    }
+    _lastSavedHash = raw;
+  } catch { /* aparelho sem espaço/permissão */ }
 }
 /* Mescla a base publicada nos dados do aparelho: campos novos do data.json
    (tipo, pronúncia, definição, tradução, chunks) entram nos itens que já
@@ -186,13 +238,117 @@ function downloadText(name, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return 'browser';
 }
+const stampName = () => {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+};
+const backupName = () => `my-lexico-backup-${stampName()}.json`;
+const backupContent = () => JSON.stringify(DATA, null, 2) + '\n';
+function markBackup() {
+  META.lastBackupAt = new Date().toISOString();
+  META.lastExportAt = META.lastBackupAt; saveMeta();
+}
 function exportData(msg) {
-  const where = downloadText('data.json', JSON.stringify(DATA, null, 2) + '\n', 'application/json');
+  const name = backupName();
+  const where = downloadText(name, backupContent(), 'application/json');
+  markBackup();
   const text = where === 'android'
-    ? 'data.json salvando em Downloads do aparelho…'
-    : 'data.json baixado — guarda ele, é a tua base.';
+    ? `${name} salvando em Downloads do aparelho…`
+    : `${name} baixado — guarda ele, é a tua base.`;
   if (msg) msg.textContent = text;
   showToast(text);
+  return name;
+}
+async function shareFile(name, content, mime, msg) {
+  try {
+    if (window.AndroidLexico?.shareFile) {
+      window.AndroidLexico.shareFile(name, content, mime);
+      if (msg) msg.textContent = 'Abrindo o compartilhamento do Android…';
+      return 'android';
+    }
+  } catch { /* cai pro web share/download */ }
+  try {
+    const file = new File([content], name, { type: mime });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+      if (msg) msg.textContent = 'Backup compartilhado.';
+      return 'web-share';
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return 'cancelled';
+  }
+  downloadText(name, content, mime);
+  if (msg) msg.textContent = 'Compartilhamento não disponível aqui — arquivo baixado.';
+  return 'download';
+}
+function notesMarkdown() {
+  const out = [`# My Lexico — notas`, ``, `Exportado em ${fmtDateTime(new Date().toISOString())} · By Berg`, ``];
+  for (const lk of ['en', 'ja']) {
+    const L = DATA.languages[lk];
+    out.push(`## ${lk === 'en' ? 'English' : '日本語 · Japonês'}`, ``);
+    for (const c of L.categories) {
+      if (c.type === 'texts') continue;
+      out.push(`### ${c.title}`, ``);
+      if (!(c.items || []).length) { out.push(`_Nada aqui ainda._`, ``); continue; }
+      for (const i of [...c.items].sort((a, b) => a.term.localeCompare(b.term))) {
+        out.push(`- **${i.term}**${i.reading ? ` (${i.reading})` : ''}${i.type ? ` — ${i.type}` : ''}${i.pronunciation ? ` ${i.pronunciation}` : ''}`);
+        if (i.definition) out.push(`  - Definição: ${i.definition}`);
+        if (i.meaning) out.push(`  - Significado: ${i.meaning}`);
+        if (i.sentence) out.push(`  - Exemplo: ${i.sentence}${i.sentenceTranslation || i.sentenceMeaning ? ` — ${i.sentenceTranslation || i.sentenceMeaning}` : ''}`);
+        if (i.collocations?.length) out.push(`  - Collocations: ${i.collocations.join('; ')}`);
+        if (i.chunks?.length) out.push(`  - Chunks: ${i.chunks.join('; ')}`);
+        out.push(`  - Anki: ${i.anki ? 'sim' : 'não'} · Aprendido: ${i.learned ? 'sim' : 'não'}`);
+      }
+      out.push(``);
+    }
+    out.push(`### Texto com áudio`, ``);
+    if (!(L.texts || []).length) out.push(`_Nenhum texto ainda._`, ``);
+    for (const t of L.texts || []) {
+      out.push(`#### ${t.title}`, ``, t.text, ``);
+      if (t.newWords?.length) out.push(`Palavras novas: ${t.newWords.join(', ')}`, ``);
+    }
+  }
+  return out.join('\n');
+}
+function exportNotes(msg, share = false) {
+  const name = `my-lexico-notas-${stampName()}.md`;
+  const content = notesMarkdown();
+  META.lastExportAt = new Date().toISOString(); saveMeta();
+  if (share) return shareFile(name, content, 'text/markdown', msg);
+  const where = downloadText(name, content, 'text/markdown');
+  const text = where === 'android' ? `${name} salvando em Downloads…` : `${name} baixado.`;
+  if (msg) msg.textContent = text;
+  showToast(text);
+}
+function driveSaveManual(msg) {
+  const name = backupName(), content = backupContent();
+  try {
+    if (window.AndroidLexico?.saveDocument) {
+      window.AndroidLexico.saveDocument(name, content, 'application/json');
+      markBackup();
+      if (msg) msg.textContent = 'Escolhe o Google Drive e a pasta no seletor do Android. É manual: nada sincroniza sozinho.';
+      return;
+    }
+  } catch { /* web abaixo */ }
+  markBackup();
+  shareFile(name, content, 'application/json', msg).then(how => {
+    if (msg && how !== 'cancelled')
+      msg.textContent = 'No navegador não há login do Drive: compartilha/baixa o backup e envia ele pro teu Google Drive manualmente.';
+  });
+}
+function driveRestoreManual(msg, rerender) {
+  try {
+    if (window.AndroidLexico?.openBackupFile) {
+      window.__lexicoImportBackup = text => {
+        if (!text) { if (msg) msg.textContent = 'Nenhum arquivo escolhido.'; return; }
+        importBackupText(text, err => { if (err && msg) msg.textContent = err; }, rerender);
+      };
+      window.AndroidLexico.openBackupFile();
+      if (msg) msg.textContent = 'Escolhe o backup no seletor — pode ser do Google Drive.';
+      return true;
+    }
+  } catch { /* usa o seletor de arquivo comum */ }
+  return false;
 }
 function exportAnki(msg) {
   if (!window.LexicoAnki) { if (msg) msg.textContent = 'Módulo do Anki não carregou. Recarrega a página.'; return; }
@@ -217,25 +373,40 @@ function countItems(d) {
   }
   return n;
 }
-async function importData(file, onDone, rerender) {
+function backupSummary(d) {
+  const rows = [];
+  for (const lk of ['en', 'ja']) {
+    const L = d.languages[lk];
+    const items = L.categories.reduce((a, c) => a + (c.items || []).length, 0);
+    rows.push(`<li>${lk === 'en' ? 'English' : '日本語 · Japonês'}: <strong>${items}</strong> itens · <strong>${(L.texts || []).length}</strong> textos</li>`);
+  }
+  return rows.join('');
+}
+async function importBackupText(txt, onDone, rerender) {
   try {
-    const txt = (await readFileText(file)).replace(/^\uFEFF/, '');
-    const d = JSON.parse(txt);
+    const d = JSON.parse(String(txt).replace(/^\uFEFF/, ''));
     if (!validData(d)) throw new Error('formato');
-    const ok = await confirmDialog(
-      `Importar esse data.json (${countItems(d)} itens/textos)? ATENÇÃO: ele SUBSTITUI toda a base deste aparelho (${countItems(DATA)} itens/textos) — não mescla. Se quiser guardar a atual, cancela e exporta o data.json antes. Dá pra desfazer logo depois.`,
-      'Importar');
+    const ok = await previewDialog(
+      `<p>Prévia do backup: <strong>${countItems(d)}</strong> itens/textos.</p>
+       <ul class="anki-preview">${backupSummary(d)}</ul>
+       <p class="anki-preview-note">Ele SUBSTITUI a base deste aparelho (${countItems(DATA)} itens/textos), sem mesclar.
+       Antes de importar, guardo um snapshot automático da base atual — dá pra desfazer depois em Configurações.</p>`,
+      'Importar backup');
     if (!ok) { onDone(null); return; }
-    const snapshot = JSON.stringify(DATA);
+    snapshotBase('antes de importar backup');
     DATA = d; ensureTextVocab(); saveLocal(); textIndex = 0;
     onDone(null);
     rerender?.();
-    showToast('data.json importado.', 'Desfazer', () => {
-      DATA = JSON.parse(snapshot); saveLocal(); rerender?.();
+    showToast('Backup importado.', 'Desfazer', () => {
+      if (restoreSnapshot()) rerender?.();
     });
   } catch {
-    onDone('Esse arquivo não é um data.json válido do My Lexico.');
+    onDone('Esse arquivo não é um backup válido do My Lexico.');
   }
+}
+async function importData(file, onDone, rerender) {
+  try { await importBackupText(await readFileText(file), onDone, rerender); }
+  catch { onDone('Não consegui ler esse arquivo.'); }
 }
 /* importar .apkg do Anki: lê no aparelho, mostra prévia por categoria,
    confirma, entra na base local marcado Está no Anki: Sim */
@@ -267,6 +438,7 @@ async function importAnki(file, msg, rerender) {
      <p class="anki-preview-note">Mescla na tua base deste aparelho (não substitui o que já tem) e fica salvo só aqui. Dá pra desfazer logo depois.</p>`,
     plan.toAdd.length ? `Importar ${plan.toAdd.length}` : 'Marcar no Anki');
   if (!ok) { if (msg) msg.textContent = 'Importação do Anki cancelada.'; return; }
+  snapshotBase('antes de importar do Anki');
   const snapshot = JSON.stringify(DATA);
   const added = window.LexicoAnki.applyImport(DATA, plan);
   saveLocal();
@@ -302,74 +474,214 @@ function restoreData() {
   textIndex = 0;
   return true;
 }
-/* menu de opções do app (exportar / importar / restaurar) — botão discreto
-   de engrenagem no canto da página; as opções não ficam mais no rodapé */
+/* ---------- Configurações (tela profissional, estilo editorial v7) ---------- */
 function dataTools() {
   return `<div class="options-menu">
-    <button class="options-btn" id="options-btn" aria-label="Opções do app"
-      aria-haspopup="true" aria-expanded="false" title="Opções">${ICON.gear}</button>
-    <div class="options-panel" id="options-panel" role="menu" aria-label="Opções do app" hidden>
-      <p class="options-title">Opções</p>
-      <p class="options-label">Backup — baixar uma cópia</p>
-      <button role="menuitem" id="dt-export">${ICON.download} Exportar data.json</button>
-      <span class="options-hint">Baixa a base deste aparelho. Não apaga nada.</span>
-      <button role="menuitem" id="dt-anki-export">${ICON.cards} Exportar Anki (.txt)</button>
-      <span class="options-hint">Baixa cartões pra importar no Anki. Não apaga nada.</span>
-      <p class="options-label">Importar — entra na base deste aparelho</p>
-      <button role="menuitem" id="dt-import">${ICON.upload} Importar data.json</button>
-      <span class="options-hint warn">Substitui toda a base atual (não mescla). Exporta um backup antes.</span>
-      <button role="menuitem" id="dt-anki-import">${ICON.upload} Importar Anki (.apkg)</button>
-      <span class="options-hint">Mescla os cartões nas categorias, sem apagar o que já tem.</span>
-      <p class="options-label danger-label">Zona de perigo</p>
-      <button role="menuitem" id="dt-restore" class="danger-btn">${ICON.restore} Restaurar original</button>
-      <span class="options-hint warn">Apaga as inserções manuais deste aparelho e volta ao data.json publicado.</span>
-      <input type="file" id="dt-file" accept="application/json,.json" hidden>
-      <input type="file" id="dt-anki-file" accept=".apkg,.colpkg,application/octet-stream" hidden>
-      <span class="dt-msg" id="dt-msg" role="status"></span>
-      <p class="options-version">My Lexico v${APP_VERSION} · By Berg</p>
-    </div>
+    <button class="options-btn" id="options-btn" aria-label="Configurações"
+      title="Configurações">${ICON.gear}</button>
   </div>`;
 }
 function bindDataTools(rerender) {
-  const btn = document.getElementById('options-btn');
-  const panel = document.getElementById('options-panel');
-  const close = () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  btn?.addEventListener('click', e => {
-    e.stopPropagation();
-    panel.hidden = !panel.hidden;
-    btn.setAttribute('aria-expanded', String(!panel.hidden));
+  document.getElementById('options-btn')?.addEventListener('click', () => showSettings(rerender));
+}
+const segRow = (title, desc, group, options, current) => `
+  <div class="set-row">
+    <div class="set-row-txt"><span class="set-row-title">${title}</span>
+    ${desc ? `<span class="set-row-desc">${desc}</span>` : ''}</div>
+    <div class="seg" role="group" aria-label="${title}">${options.map(([v, label]) =>
+      `<button data-seg="${group}" data-value="${v}" class="${String(current) === String(v) ? 'sel' : ''}"
+        aria-pressed="${String(current) === String(v)}">${label}</button>`).join('')}</div>
+  </div>`;
+const switchRow = (title, desc, key, current) => `
+  <div class="set-row">
+    <div class="set-row-txt"><span class="set-row-title">${title}</span>
+    ${desc ? `<span class="set-row-desc">${desc}</span>` : ''}</div>
+    <button class="switch ${current ? 'on' : ''}" data-switch="${key}" role="switch"
+      aria-checked="${!!current}" aria-label="${title}"><span></span></button>
+  </div>`;
+const actionRow = (id, icon, title, desc, value = '') => `
+  <button class="set-row set-action" id="${id}">
+    <span class="set-row-ic">${icon}</span>
+    <span class="set-row-txt"><span class="set-row-title">${title}</span>
+    ${desc ? `<span class="set-row-desc">${desc}</span>` : ''}</span>
+    ${value ? `<span class="set-row-value">${value}</span>` : ''}
+    <span class="set-row-go">${ICON.next}</span>
+  </button>`;
+
+function showSettings(backTo) {
+  stopAudio();
+  const back = backTo || (lang ? showMenu : () => showHome());
+  const changedSince = META.lastChangeAt && (!META.lastBackupAt || META.lastChangeAt > META.lastBackupAt);
+  const voices = availableVoices();
+  app.innerHTML = `
+    <div class="book">
+    <section class="page settings-page">
+      <header class="cat-head">
+        <button class="back" id="set-back">${ICON.back} voltar</button>
+        <span class="head-brand">My Lexico</span>
+        <span class="head-spacer"></span>
+      </header>
+      <div class="menu-head settings-head">
+        <p class="menu-kicker">My Lexico · v${APP_VERSION}</p>
+        <h1 class="page-title">Configurações</h1>
+        <p class="page-sub">Aparência, backup, estudo e áudio — tudo fica neste aparelho.</p>
+      </div>
+
+      <section class="set-section" aria-label="Aparência">
+        <h2 class="set-section-title">Aparência</h2>
+        ${segRow('Tema', 'Claro, escuro ou o do sistema.', 'theme',
+          [['light', 'Claro'], ['dark', 'Escuro'], ['system', 'Sistema']], SETTINGS.theme)}
+        ${segRow('Tamanho da fonte', 'Vale para o app inteiro.', 'font',
+          [['small', 'Pequena'], ['normal', 'Normal'], ['large', 'Grande']], SETTINGS.font)}
+        ${switchRow('Reduzir animações', 'Desliga transições e movimentos do app.',
+          'reduceMotion', SETTINGS.reduceMotion)}
+      </section>
+
+      <section class="set-section" aria-label="Dados e backup">
+        <h2 class="set-section-title">Dados e backup</h2>
+        <div class="set-row">
+          <div class="set-row-txt"><span class="set-row-title">Último backup</span>
+          <span class="set-row-desc">${changedSince
+            ? 'Houve alterações desde o último backup.'
+            : 'A base está guardada no último backup.'}</span></div>
+          <span class="set-row-value">${fmtDateTime(META.lastBackupAt)}</span>
+        </div>
+        ${actionRow('set-save-phone', ICON.download, 'Salvar backup no celular',
+          'Arquivo JSON datado, em Downloads.', '')}
+        ${actionRow('set-share', ICON.upload, 'Compartilhar backup',
+          'Enviar o JSON para outro app ou pessoa.', '')}
+        ${actionRow('set-notes', ICON.book, 'Exportar notas legíveis',
+          'Markdown com verbetes, exemplos e textos.', '')}
+        ${actionRow('set-notes-share', ICON.upload, 'Compartilhar notas',
+          'Enviar o Markdown das notas.', '')}
+        ${actionRow('set-import', ICON.upload, 'Importar backup',
+          'Prévia antes de confirmar; snapshot automático antes.', '')}
+        ${actionRow('set-anki-export', ICON.cards, 'Exportar para o Anki (.txt)',
+          'Cartões para importar no Anki.', '')}
+        ${actionRow('set-anki-import', ICON.cards, 'Importar do Anki (.apkg)',
+          'Mescla nas categorias, sem apagar o que já tem.', '')}
+        ${META.snapshot ? actionRow('set-undo', ICON.restore, 'Desfazer última ação destrutiva',
+          `Snapshot de ${fmtDateTime(META.snapshot.at)} · ${esc(META.snapshot.reason || '')}`, '') : ''}
+        ${actionRow('set-restore', ICON.trash, 'Restaurar dados originais',
+          'Apaga inserções deste aparelho; snapshot automático antes.', '')}
+      </section>
+
+      <section class="set-section" aria-label="Google Drive manual">
+        <h2 class="set-section-title">Google Drive manual</h2>
+        <p class="set-note">Sem login e sem sincronização automática: tu escolhes a pasta
+          no seletor do Android, ou envias o arquivo baixado para o teu Drive.</p>
+        ${actionRow('set-drive-save', ICON.upload, 'Salvar no Google Drive',
+          window.AndroidLexico?.saveDocument
+            ? 'Abre o seletor do Android para escolher Drive e pasta.'
+            : 'Baixa/compartilha o backup para enviares ao Drive.', '')}
+        ${actionRow('set-drive-restore', ICON.download, 'Restaurar do Google Drive',
+          'Abre o seletor de arquivo; escolhe o backup no Drive.', '')}
+      </section>
+
+      <section class="set-section" aria-label="Estudo">
+        <h2 class="set-section-title">Estudo</h2>
+        ${actionRow('set-review', ICON.cards, 'Revisão do dia',
+          'Flashcards com repetição espaçada leve.', `${reviewQueue().length} na fila`)}
+        ${actionRow('set-progress', ICON.book, 'Progresso',
+          'Itens, revisões de hoje e sequência de dias.', '')}
+        ${actionRow('set-quickadd', ICON.plus, 'Adicionar de um texto colado',
+          'Detecta candidatos e tu confirmas antes de salvar.', '')}
+        ${segRow('Itens novos por revisão', 'Quantos itens novos entram na fila do dia.',
+          'reviewNew', [[5, '5'], [10, '10'], [20, '20']], SETTINGS.reviewNew)}
+      </section>
+
+      <section class="set-section" aria-label="Áudio">
+        <h2 class="set-section-title">Áudio</h2>
+        ${segRow('Velocidade da voz', 'Vale para palavra, exemplo e texto.', 'audioRate',
+          [[0.75, '0,75×'], [1, '1×'], [1.25, '1,25×'], [1.5, '1,5×']], SETTINGS.audioRate)}
+        <div class="set-row">
+          <div class="set-row-txt"><span class="set-row-title">Voz</span>
+          <span class="set-row-desc">${voices.length
+            ? 'Vozes que este aparelho/navegador oferece.'
+            : 'Nenhuma voz listada aqui; o aparelho usa a voz padrão.'}</span></div>
+          <select class="set-select" id="set-voice" aria-label="Voz" ${voices.length ? '' : 'disabled'}>
+            <option value="">Automática</option>
+            ${voices.map(v => `<option value="${esc(v.name)}" ${SETTINGS.voice === v.name ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
+          </select>
+        </div>
+        ${actionRow('set-voice-test', ICON.phones, 'Testar voz',
+          'Ouvir uma frase curta na velocidade escolhida.', '')}
+      </section>
+
+      <section class="set-section" aria-label="Sobre">
+        <h2 class="set-section-title">Sobre</h2>
+        <div class="set-row"><div class="set-row-txt">
+          <span class="set-row-title">My Lexico</span>
+          <span class="set-row-desc">Dicionário pessoal de inglês e japonês · By Berg</span></div>
+          <span class="set-row-value">v${APP_VERSION}</span></div>
+        <div class="set-row"><div class="set-row-txt">
+          <span class="set-row-title">Base deste aparelho</span>
+          <span class="set-row-desc">Cada aparelho tem a sua; nada sobe sozinho.</span></div>
+          <span class="set-row-value">${countItems(DATA)} itens/textos</span></div>
+      </section>
+
+      <input type="file" id="set-file" accept="application/json,.json" hidden>
+      <input type="file" id="set-anki-file" accept=".apkg,.colpkg,application/octet-stream" hidden>
+      <p class="dt-msg" id="set-msg" role="status"></p>
+    </section>
+    ${bottomNav(lang || 'home')}</div>`;
+
+  const msg = document.getElementById('set-msg');
+  const rerender = () => showSettings(backTo);
+  document.getElementById('set-back').addEventListener('click', back);
+  app.querySelectorAll('[data-seg]').forEach(b => b.addEventListener('click', () => {
+    const key = b.dataset.seg;
+    SETTINGS[key] = (key === 'audioRate' || key === 'reviewNew')
+      ? Number(b.dataset.value) : b.dataset.value;
+    saveSettings(); rerender();
+  }));
+  app.querySelectorAll('[data-switch]').forEach(b => b.addEventListener('click', () => {
+    SETTINGS[b.dataset.switch] = !SETTINGS[b.dataset.switch];
+    saveSettings(); rerender();
+  }));
+  document.getElementById('set-voice')?.addEventListener('change', e => {
+    SETTINGS.voice = e.target.value; saveSettings();
   });
-  panel?.addEventListener('click', e => e.stopPropagation());
-  document.onclick = close;
-  panel?.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
-  const msg = document.getElementById('dt-msg');
-  document.getElementById('dt-export')?.addEventListener('click', () => exportData(msg));
-  document.getElementById('dt-anki-export')?.addEventListener('click', () => exportAnki(msg));
-  const file = document.getElementById('dt-file');
-  document.getElementById('dt-import')?.addEventListener('click', () => file.click());
-  file?.addEventListener('change', () => {
-    const chosen = file.files[0];
-    file.value = '';
-    if (!chosen) return;
-    importData(chosen, err => { if (err && msg) msg.textContent = err; }, rerender);
+  document.getElementById('set-voice-test').addEventListener('click', () =>
+    speakOnce(lang === 'ja' ? 'こんにちは、マイレキシコです。' : 'Hello, this is My Lexico.', lang || 'en'));
+  document.getElementById('set-save-phone').addEventListener('click', () => { exportData(msg); rerender(); });
+  document.getElementById('set-share').addEventListener('click', async () => {
+    await shareFile(backupName(), backupContent(), 'application/json', msg); markBackup(); rerender();
   });
-  const ankiFile = document.getElementById('dt-anki-file');
-  document.getElementById('dt-anki-import')?.addEventListener('click', () => ankiFile.click());
-  ankiFile?.addEventListener('change', () => {
-    const chosen = ankiFile.files[0];
-    ankiFile.value = '';
+  document.getElementById('set-notes').addEventListener('click', () => exportNotes(msg));
+  document.getElementById('set-notes-share').addEventListener('click', () => exportNotes(msg, true));
+  document.getElementById('set-drive-save').addEventListener('click', () => { driveSaveManual(msg); });
+  const file = document.getElementById('set-file');
+  document.getElementById('set-import').addEventListener('click', () => file.click());
+  document.getElementById('set-drive-restore').addEventListener('click', () => {
+    if (!driveRestoreManual(msg, rerender)) file.click();
+  });
+  file.addEventListener('change', () => {
+    const chosen = file.files[0]; file.value = '';
+    if (chosen) importData(chosen, err => { if (err) msg.textContent = err; }, rerender);
+  });
+  document.getElementById('set-anki-export').addEventListener('click', () => exportAnki(msg));
+  const ankiFile = document.getElementById('set-anki-file');
+  document.getElementById('set-anki-import').addEventListener('click', () => ankiFile.click());
+  ankiFile.addEventListener('change', () => {
+    const chosen = ankiFile.files[0]; ankiFile.value = '';
     if (chosen) importAnki(chosen, msg, rerender);
   });
-  document.getElementById('dt-restore')?.addEventListener('click', async () => {
-    if (!await confirmDialog('Restaurar os dados originais? ATENÇÃO: as inserções manuais e importações deste aparelho serão APAGADAS. Se quiser guardar, cancela e exporta o data.json antes. Dá pra desfazer logo depois.', 'Apagar e restaurar')) return;
-    const snapshot = JSON.stringify(DATA);
-    if (restoreData()) {
-      rerender();
-      showToast('Dados originais restaurados.', 'Desfazer', () => { DATA = JSON.parse(snapshot); saveLocal(); rerender(); });
-    } else if (msg) msg.textContent = 'Não consegui carregar o data.json original para restaurar.';
+  document.getElementById('set-undo')?.addEventListener('click', async () => {
+    if (!await confirmDialog('Voltar ao snapshot automático guardado antes da última ação destrutiva?', 'Restaurar snapshot')) return;
+    if (restoreSnapshot()) { showToast('Snapshot restaurado.'); rerender(); }
+    else msg.textContent = 'Não consegui restaurar o snapshot.';
   });
+  document.getElementById('set-restore').addEventListener('click', async () => {
+    if (!await confirmDialog('Restaurar os dados originais? As inserções manuais e importações deste aparelho serão apagadas. Guardo um snapshot automático antes, para desfazer em Configurações.', 'Apagar e restaurar')) return;
+    snapshotBase('antes de restaurar o original');
+    if (restoreData()) { showToast('Dados originais restaurados.'); rerender(); }
+    else msg.textContent = 'Não consegui carregar o data.json original.';
+  });
+  document.getElementById('set-review').addEventListener('click', () => showReview());
+  document.getElementById('set-progress').addEventListener('click', () => showProgress());
+  document.getElementById('set-quickadd').addEventListener('click', () => showQuickAdd());
 }
-
 
 const ICON = {
   back: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -386,7 +698,7 @@ const ICON = {
   download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 20h15"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 20h15"/></svg>',
   restore: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9a8 8 0 1 1-.6 5"/><path d="M4 4v5h5"/></svg>',
-  gear: '<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1\"/><circle cx=\"15\" cy=\"7\" r=\"2.2\"/><circle cx=\"9\" cy=\"12\" r=\"2.2\"/><circle cx=\"17\" cy=\"17\" r=\"2.2\"/></svg>',
+    gear: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>',
   search: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg>',
   save: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></svg>',
   pencil: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>',
@@ -415,6 +727,295 @@ function bindTabs() {
       cat.type === 'texts' ? showTextList() : showCategory(cat);
     }));
 }
+
+/* ---------- áudio: vozes, velocidade, ouvir palavra/exemplo ---------- */
+function availableVoices() {
+  try {
+    if (window.AndroidLexico?.getVoices) {
+      const list = JSON.parse(window.AndroidLexico.getVoices() || '[]');
+      if (Array.isArray(list) && list.length) return list;
+    }
+  } catch { /* sem ponte de vozes */ }
+  if ('speechSynthesis' in window)
+    return speechSynthesis.getVoices()
+      .filter(v => /^(en|ja)/i.test(v.lang || ''))
+      .map(v => ({ name: v.name, lang: v.lang }));
+  return [];
+}
+function speakOnce(text, lk) {
+  const speechLang = DATA?.languages?.[lk]?.speechLang || (lk === 'ja' ? 'ja-JP' : 'en-US');
+  try {
+    if (window.AndroidLexico?.speakRate) {
+      window.AndroidLexico.speakRate(0, text, speechLang, SETTINGS.audioRate, SETTINGS.voice || '');
+      return true;
+    }
+    if (window.AndroidLexico?.speak) { window.AndroidLexico.speak(0, text, speechLang); return true; }
+  } catch { /* navegador abaixo */ }
+  if (!('speechSynthesis' in window)) { showToast('Sem voz disponível neste aparelho/navegador.'); return false; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = speechLang; u.rate = SETTINGS.audioRate;
+  const voice = speechSynthesis.getVoices().find(v => v.name === SETTINGS.voice)
+    || speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith(speechLang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+  return true;
+}
+
+/* ---------- revisão do dia (repetição espaçada leve) ---------- */
+const reviewKey = (lk, catId, term) => `${lk}|${catId}|${term.toLowerCase()}`;
+function allReviewItems() {
+  const out = [];
+  for (const lk of ['en', 'ja']) {
+    const L = DATA.languages[lk];
+    for (const c of L.categories) for (const i of c.items || [])
+      out.push({ lk, cat: c, item: i, key: reviewKey(lk, c.id, i.term) });
+  }
+  return out;
+}
+function reviewQueue() {
+  const today = todayKey();
+  const all = allReviewItems();
+  const due = all.filter(x => {
+    const m = META.review[x.key];
+    return m && m.next && m.next <= today;
+  });
+  const fresh = all.filter(x => !META.review[x.key] && !x.item.learned)
+    .slice(0, SETTINGS.reviewNew || 10);
+  return [...due, ...fresh];
+}
+const REVIEW_INTERVALS = [1, 3, 7, 14, 30, 60];
+function showReview(queue = null, idx = 0, done = 0) {
+  stopAudio();
+  queue = queue || reviewQueue();
+  const total = queue.length;
+  const current = queue[idx] || null;
+  const head = `
+    <header class="cat-head">
+      <button class="back" id="rev-back">${ICON.back} voltar</button>
+      <span class="head-brand">My Lexico</span><span class="head-spacer"></span>
+    </header>
+    <div class="menu-head">
+      <p class="menu-kicker">${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })} · <span class="today">hoje</span></p>
+      <h1 class="page-title">Revisão do dia</h1>
+      <p class="page-sub">${total
+        ? `${done} de ${total} nesta sessão · fila com vencidos e itens novos.`
+        : 'Nada vencido e nenhum item novo na fila. Volta amanhã ou adiciona palavras.'}</p>
+      ${total ? `<div class="progress review-progress" aria-hidden="true"><div style="width:${Math.round(done / total * 100)}%"></div></div>` : ''}
+    </div>`;
+  app.innerHTML = `<div class="book"><section class="page review-page">${head}
+    ${current ? `
+    <article class="flashcard">
+      <p class="cat-tag"><span>${current.lk === 'en' ? 'English' : '日本語'} · ${esc(current.cat.title)}</span>
+        <span class="cat-pos">${idx + 1} de ${total}</span></p>
+      <h2 class="flash-term">${esc(current.item.term)}${current.item.reading ? ` <span class="pron">${esc(current.item.reading)}</span>` : ''}</h2>
+      ${current.item.pronunciation ? `<p class="word-type">${esc(current.item.type || '')} <span class="pron">${esc(current.item.pronunciation)}</span></p>` : ''}
+      <div class="item-tools">
+        <button id="rev-speak">${ICON.phones} Ouvir</button>
+        <button id="rev-reveal">Mostrar resposta</button>
+      </div>
+      <div class="flash-answer" id="rev-answer" hidden>
+        ${current.item.definition ? `<div class="dict-sec"><h3>Definição</h3><p>${esc(current.item.definition)}</p></div>` : ''}
+        <div class="dict-sec"><h3>Significado</h3><p class="meaning">${esc(current.item.meaning)}</p></div>
+        ${current.item.sentence ? `<div class="dict-sec"><h3>Exemplo</h3><p class="sentence">“${esc(current.item.sentence)}”</p>
+          ${current.item.sentenceTranslation || current.item.sentenceMeaning
+            ? `<p class="sentence-meaning">${esc(current.item.sentenceTranslation || current.item.sentenceMeaning)}</p>` : ''}</div>` : ''}
+        <div class="f-actions">
+          <button class="save-btn" id="rev-learned">Aprendi</button>
+          <button class="cancel-btn" id="rev-later">Revisar depois</button>
+        </div>
+      </div>
+    </article>`
+    : `<p class="empty">${done ? `Sessão fechada: <strong>${done}</strong> ${done === 1 ? 'item revisado' : 'itens revisados'}.` : 'A fila de hoje está vazia.'}</p>
+       <div class="item-tools"><button id="rev-progress">${ICON.book} Ver progresso</button></div>`}
+    </section>${bottomNav(lang || 'home')}</div>`;
+  document.getElementById('rev-back').addEventListener('click', () => lang ? showMenu() : showHome());
+  document.getElementById('rev-progress')?.addEventListener('click', () => showProgress());
+  if (!current) return;
+  document.getElementById('rev-speak').addEventListener('click', () => speakOnce(current.item.term, current.lk));
+  document.getElementById('rev-reveal').addEventListener('click', e => {
+    document.getElementById('rev-answer').hidden = false;
+    e.currentTarget.hidden = true;
+  });
+  const grade = learned => {
+    const m = META.review[current.key] || { reps: 0 };
+    const reps = learned ? (m.reps || 0) + 1 : 0;
+    const days = learned ? REVIEW_INTERVALS[Math.min(reps - 1, REVIEW_INTERVALS.length - 1)] : 1;
+    const next = new Date(); next.setDate(next.getDate() + days);
+    META.review[current.key] = {
+      last: todayKey(), next: todayKey(next), reps,
+      state: learned ? 'aprendido' : 'revisar'
+    };
+    META.studyDays[todayKey()] = (META.studyDays[todayKey()] || 0) + 1;
+    saveMeta();
+    current.item.learned = learned;
+    saveLocal();
+    showReview(queue, idx + 1, done + 1);
+  };
+  document.getElementById('rev-learned').addEventListener('click', () => grade(true));
+  document.getElementById('rev-later').addEventListener('click', () => grade(false));
+}
+
+/* ---------- progresso simples ---------- */
+function studyStreak() {
+  let streak = 0;
+  const d = new Date();
+  if (!META.studyDays[todayKey(d)]) d.setDate(d.getDate() - 1);
+  while (META.studyDays[todayKey(d)]) { streak++; d.setDate(d.getDate() - 1); }
+  return streak;
+}
+function showProgress() {
+  stopAudio();
+  const totals = langTotals();
+  const reviewedToday = META.studyDays[todayKey()] || 0;
+  const queue = reviewQueue().length;
+  const streak = studyStreak();
+  const catRows = lk => DATA.languages[lk].categories.map(c => {
+    const n = c.type === 'texts' ? (DATA.languages[lk].texts || []).length : (c.items || []).length;
+    const learned = (c.items || []).filter(i => i.learned).length;
+    return `<div class="set-row"><div class="set-row-txt">
+      <span class="set-row-title">${esc(c.title)}</span>
+      <span class="set-row-desc">${c.type === 'texts' ? plural(n, 'texto', 'textos') : `${learned} aprendidos de ${n}`}</span></div>
+      <span class="set-row-value">${n}</span></div>`;
+  }).join('');
+  app.innerHTML = `<div class="book"><section class="page">
+    <header class="cat-head">
+      <button class="back" id="prog-back">${ICON.back} voltar</button>
+      <span class="head-brand">My Lexico</span><span class="head-spacer"></span>
+    </header>
+    <div class="menu-head">
+      <p class="menu-kicker">My Lexico · estudo</p>
+      <h1 class="page-title">Progresso</h1>
+      <p class="page-sub">Só números reais da tua base e das revisões deste aparelho.</p>
+    </div>
+    <div class="progress-numbers">
+      <div><strong>${totals.en + totals.ja}</strong><span>itens guardados</span></div>
+      <div><strong>${reviewedToday}</strong><span>revisados hoje</span></div>
+      <div><strong>${queue}</strong><span>na fila de revisão</span></div>
+      <div><strong>${streak}</strong><span>${streak === 1 ? 'dia de sequência' : 'dias de sequência'}</span></div>
+    </div>
+    <section class="set-section"><h2 class="set-section-title">English · ${totals.en} itens</h2>${catRows('en')}</section>
+    <section class="set-section"><h2 class="set-section-title">日本語 · Japonês · ${totals.ja} itens</h2>${catRows('ja')}</section>
+    <div class="item-tools"><button id="prog-review">${ICON.cards} Abrir revisão do dia</button></div>
+    </section>${bottomNav(lang || 'home')}</div>`;
+  document.getElementById('prog-back').addEventListener('click', () => lang ? showMenu() : showHome());
+  document.getElementById('prog-review').addEventListener('click', () => showReview());
+}
+
+/* ---------- adicionar rápido: colar texto e confirmar candidatos ---------- */
+const QUICK_STOP = new Set(('the of and a an to in is are was were be been it its this that with for on as at by from or not but ' +
+  'i you he she we they my your his her our their me him them us do does did have has had will would can could should ' +
+  'de da do das dos e em um uma uns umas o a os as que para com por pelo pela se não nao ao aos à às foi são sao ser ter').split(' '));
+function detectCandidates(text, lk) {
+  const L = DATA.languages[lk];
+  const known = new Set();
+  for (const c of L.categories) for (const i of c.items || []) known.add(i.term.toLowerCase());
+  let tokens;
+  if (lk === 'ja') {
+    tokens = String(text).match(/[\u3040-\u30ff\u4e00-\u9fff]{2,}/g) || [];
+  } else {
+    tokens = (String(text).toLowerCase().match(/[a-zà-ÿ][a-zà-ÿ'-]{2,}/g) || [])
+      .map(t => t.replace(/^[-']+|[-']+$/g, ''));
+  }
+  const seen = new Set(), out = [];
+  for (const t of tokens) {
+    const key = t.toLowerCase();
+    if (!t || seen.has(key) || known.has(key) || QUICK_STOP.has(key)) continue;
+    seen.add(key); out.push(t);
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+function showQuickAdd(state = {}) {
+  stopAudio();
+  const lk = state.lk || lang || 'en';
+  const cats = DATA.languages[lk].categories.filter(c => c.type !== 'texts');
+  const catId = state.catId || cats[0]?.id;
+  const candidates = state.candidates || null;
+  app.innerHTML = `<div class="book"><section class="page">
+    <header class="cat-head">
+      <button class="back" id="qa-back">${ICON.back} voltar</button>
+      <span class="head-brand">My Lexico</span><span class="head-spacer"></span>
+    </header>
+    <div class="menu-head">
+      <p class="menu-kicker">My Lexico · adicionar</p>
+      <h1 class="page-title">Colar texto</h1>
+      <p class="page-sub">Cola um texto de estudo. Eu listo o que ainda não está salvo
+        e tu confirmas — nada entra sozinho e nenhum significado é inventado.</p>
+    </div>
+    <form class="entry-form" id="qa-form">
+      <div class="qa-controls">
+        <label class="f-field"><span class="f-label">Idioma</span>
+          <select id="qa-lang">
+            <option value="en" ${lk === 'en' ? 'selected' : ''}>English</option>
+            <option value="ja" ${lk === 'ja' ? 'selected' : ''}>日本語 · Japonês</option>
+          </select></label>
+        <label class="f-field"><span class="f-label">Categoria dos confirmados</span>
+          <select id="qa-cat">${cats.map(c =>
+            `<option value="${esc(c.id)}" ${c.id === catId ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></label>
+      </div>
+      ${field('Texto', `<textarea id="qa-text" rows="7" placeholder="Cola aqui o texto que tu estudaste…">${esc(state.text || '')}</textarea>`)}
+      <div class="f-actions">
+        <button type="submit" class="save-btn">Detectar candidatos</button>
+        <button type="button" class="cancel-btn" id="qa-cancel">Cancelar</button>
+      </div>
+    </form>
+    ${candidates ? `<section class="set-section qa-results">
+      <h2 class="set-section-title">Candidatos ainda não salvos · ${candidates.length}</h2>
+      ${candidates.length ? `
+      <p class="set-note">Marca os que queres guardar e preenche o significado quando souberes.
+        Sem significado, entra como “a preencher” e dá pra completar depois.</p>
+      <div id="qa-list">${candidates.map((t, i) => `
+        <div class="qa-row">
+          <label class="qa-check"><input type="checkbox" data-qa-check="${i}" checked>
+            <span class="qa-term">${esc(t)}</span></label>
+          <input type="text" data-qa-meaning="${i}" placeholder="significado (PT) — opcional" autocomplete="off">
+        </div>`).join('')}</div>
+      <div class="f-actions">
+        <button class="save-btn" id="qa-save">Salvar confirmados</button>
+      </div>`
+      : '<p class="empty">Nenhum candidato novo nesse texto — tudo já está salvo ou é palavra comum demais.</p>'}
+    </section>` : ''}
+    </section>${bottomNav(lang || 'home')}</div>`;
+  const back = () => lang ? showMenu() : showHome();
+  document.getElementById('qa-back').addEventListener('click', back);
+  document.getElementById('qa-cancel').addEventListener('click', back);
+  document.getElementById('qa-lang').addEventListener('change', e =>
+    showQuickAdd({ lk: e.target.value, text: document.getElementById('qa-text').value }));
+  document.getElementById('qa-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = document.getElementById('qa-text').value;
+    showQuickAdd({
+      lk: document.getElementById('qa-lang').value,
+      catId: document.getElementById('qa-cat').value,
+      text,
+      candidates: detectCandidates(text, document.getElementById('qa-lang').value)
+    });
+  });
+  document.getElementById('qa-save')?.addEventListener('click', () => {
+    const cat = DATA.languages[lk].categories.find(c =>
+      c.id === document.getElementById('qa-cat').value);
+    let added = 0, firstBlank = null;
+    candidates.forEach((t, i) => {
+      if (!document.querySelector(`[data-qa-check="${i}"]`)?.checked) return;
+      if (findVocab(DATA.languages[lk], t)) return;
+      const meaning = document.querySelector(`[data-qa-meaning="${i}"]`)?.value.trim() || '';
+      const item = { term: t, meaning: meaning || '(significado a preencher)',
+        sentence: '', anki: false, learned: false };
+      (cat.items = cat.items || []).push(item);
+      added++;
+      if (!meaning && !firstBlank) firstBlank = item;
+    });
+    if (!added) { showToast('Nenhum candidato confirmado.'); return; }
+    saveLocal();
+    lang = lk;
+    showCategory(cat, null, firstBlank?.term || null);
+    showToast(`${added} ${added === 1 ? 'item salvo' : 'itens salvos'} em ${cat.title}.`,
+      firstBlank ? 'Completar significado' : '',
+      firstBlank ? () => showItemForm(cat, firstBlank) : null);
+  });
+}
+
 /* navegação inferior discreta (v7): início, idiomas e busca */
 function bottomNav(active = '') {
   const item = (id, icon, label) =>
@@ -492,10 +1093,12 @@ function showHome(choosing = false) {
         <p class="about">Palavras, collocations, chunks, phrasal verbs, idioms e textos
         com áudio — tudo que eu vou aprendendo, guardado num lugar só.</p>
         <button class="open-btn" id="open">Abrir o dicionário ${ICON.next}</button>
+        <p class="cover-settings"><button id="cover-settings">${ICON.gear} Configurações</button></p>
         <p class="cover-foot"><span>dicionário pessoal</span><span class="sep">·</span><span>v${APP_VERSION}</span></p>
       </section>
       ${bottomNav('home')}
     </div>`;
+    document.getElementById('cover-settings')?.addEventListener('click', () => showSettings(() => showHome()));
     document.getElementById('open').addEventListener('click', () => showHome(true));
     document.getElementById('cover-plus').addEventListener('click', () => showHome(true));
     app.querySelectorAll('[data-cover-lang]').forEach(b =>
@@ -587,11 +1190,14 @@ function showMenu() {
         <h1 class="page-title">${lang === 'en' ? 'English' : '日本語 · Japonês'}</h1>
         <p class="page-sub">Escolhe uma categoria para estudar ou revisar.</p>
       </div>
-      <nav class="menu-grid" aria-label="Categorias">${items}</nav>
+      <nav class="study-links" aria-label="Estudo"><button id="menu-review">${ICON.cards} Revisão do dia <span>${reviewQueue().length} na fila</span></button><button id="menu-progress">${ICON.book} Progresso</button><button id="menu-quickadd">${ICON.plus} Colar texto</button></nav><nav class="menu-grid" aria-label="Categorias">${items}</nav>
       ${dataTools()}
     </section>${bottomNav(lang)}</div>`;
   document.getElementById('back').addEventListener('click', () => showHome(true)); bindSearch();
   bindDataTools(showMenu);
+  document.getElementById('menu-review')?.addEventListener('click', () => showReview());
+  document.getElementById('menu-progress')?.addEventListener('click', () => showProgress());
+  document.getElementById('menu-quickadd')?.addEventListener('click', () => showQuickAdd());
   app.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
     const cat = cats.find(c => c.id === b.dataset.cat);
     cat.type === 'texts' ? showTextList() : showCategory(cat);
@@ -605,85 +1211,140 @@ function searchBtn() {
 function bindSearch() {
   document.getElementById('search-open')?.addEventListener('click', () => showSearch());
 }
-function showSearch(query = '') {
+/* ---------- busca global com filtros e recentes ---------- */
+function showSearch(query = '', filters = null) {
   stopAudio();
-  const L = DATA.languages[lang];
+  filters = filters || { lk: lang || 'en', cat: 'all', state: 'all' };
+  const searchLangs = filters.lk === 'all' ? ['en', 'ja'] : [filters.lk];
+  const cats = [];
+  for (const lk of searchLangs)
+    for (const c of DATA.languages[lk].categories)
+      if (c.type !== 'texts') cats.push({ lk, cat: c });
   const q = fold(query.trim());
-  const hits = [];
-  const fieldOf = (pairs) => {
-    for (const [label, v] of pairs) if (v && fold(v).includes(q)) {
-      const raw = String(v), at = fold(raw).indexOf(q);
-      const from = Math.max(0, at - 28), to = Math.min(raw.length, at + q.length + 42);
-      return { label, snippet: (from ? '…' : '') + raw.slice(from, to) + (to < raw.length ? '…' : '') };
-    }
-    return null;
-  };
+  let hits = [];
   if (q) {
-    const rank = name => { const n = fold(name); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3; };
-    for (const c of L.categories) for (const i of c.items || []) {
-      const m = fieldOf([['palavra', i.term], ['palavra base', i.headword], ['leitura', i.reading],
-        ['significado', i.meaning], ['definição', i.definition], ['exemplo', i.sentence]]);
-      if (m) hits.push({ cat: c, item: i, rank: rank(i.term), ...m });
+    for (const lk of searchLangs) {
+      const L = DATA.languages[lk];
+      for (const cat of L.categories) {
+        if (filters.cat !== 'all' && `${lk}:${cat.id}` !== filters.cat) continue;
+        for (const item of cat.items || []) {
+          if (filters.state === 'learned' && !item.learned) continue;
+          if (filters.state === 'learning' && item.learned) continue;
+          if ([item.term, item.reading, item.meaning, item.definition, item.base]
+              .some(v => v && fold(v).includes(q)))
+            hits.push({ lk, cat, item, exact: fold(item.term) === q });
+        }
+      }
     }
-    (L.texts || []).forEach((t, idx) => {
-      const m = fieldOf([['título', t.title], ['texto', t.text]]);
-      if (m) hits.push({ text: t, idx, rank: rank(t.title), ...m });
-    });
-    hits.sort((a, b) => a.rank - b.rank);
+    hits.sort((a, b) => (b.exact - a.exact) ||
+      a.item.term.localeCompare(b.item.term, a.lk === 'ja' ? 'ja' : 'en'));
   }
+  const recents = META.recentSearches || [];
   app.innerHTML = `
-    <div class="book">${spiral()}
-    <section class="page flip">
-    <header class="cat-head">
-      <button class="back" id="back">${ICON.back} menu</button>
-      <h1>${ransom('Buscar')}</h1>
-    </header>
-    <div class="search-row">
-      <input class="global-search" id="global-search" type="search" autocomplete="off"
-        placeholder="palavra, significado, texto…" value="${esc(query)}"
-        aria-label="Buscar no dicionário">
-      ${query ? '<button class="back" id="search-clear">limpar ✕</button>' : ''}
-    </div>
-    ${q ? `<p class="search-count" role="status">${hits.length
-        ? `${plural(hits.length, 'resultado', 'resultados')} para “${esc(query.trim())}”`
-        : `Nenhum resultado para “${esc(query.trim())}”.`}</p>` : ''}
-    ${q ? (hits.length ? `<ul class="search-results">${hits.map((h, n) => `
-      <li><button data-hit="${n}">
-        <strong>${esc(h.text ? h.text.title : h.item.term)}</strong>
-        <span>${h.text ? 'Texto com áudio' : esc(h.cat.title)} · achou em <em>${esc(h.label)}</em>: ${esc(h.snippet)}</span>
-      </button></li>`).join('')}</ul>`
-      : `<p class="empty">Nada com “${esc(query.trim())}” no dicionário ainda. Quer guardar?</p>
-         <div class="item-tools">
-           <button id="search-add-word">${ICON.plus} Adicionar como palavra</button>
-           <button id="search-add-text">${ICON.plus} Novo texto</button>
-         </div>`)
-    : '<p class="empty">Digita uma palavra ou significado pra achar em todas as categorias e textos.</p>'}
+    <div class="book">
+    <section class="page">
+      <header class="cat-head">
+        <button class="back" id="search-back">${ICON.back} voltar</button>
+        <span class="head-brand">My Lexico</span>
+        <span class="head-spacer"></span>
+      </header>
+      <div class="menu-head">
+        <p class="menu-kicker">My Lexico · buscar</p>
+        <h1 class="page-title">Buscar</h1>
+        <p class="page-sub">Palavra, leitura ou significado — com ou sem acento.</p>
+      </div>
+      <label class="search-field">
+        <span class="search-ic">${ICON.search}</span>
+        <input type="search" id="search-input" value="${esc(query)}"
+          placeholder="Buscar palavra ou significado…" autocomplete="off"
+          aria-label="Buscar palavra ou significado">
+      </label>
+      <div class="search-filters" aria-label="Filtros da busca">
+        <label class="f-field"><span class="f-label">Idioma</span>
+          <select id="sf-lang">
+            <option value="all" ${filters.lk === 'all' ? 'selected' : ''}>Todos</option>
+            <option value="en" ${filters.lk === 'en' ? 'selected' : ''}>English</option>
+            <option value="ja" ${filters.lk === 'ja' ? 'selected' : ''}>日本語 · Japonês</option>
+          </select></label>
+        <label class="f-field"><span class="f-label">Categoria</span>
+          <select id="sf-cat">
+            <option value="all">Todas</option>
+            ${cats.map(({ lk, cat }) => `<option value="${lk}:${esc(cat.id)}"
+              ${filters.cat === `${lk}:${cat.id}` ? 'selected' : ''}>${lk === 'en' ? 'EN' : 'JP'} · ${esc(cat.title)}</option>`).join('')}
+          </select></label>
+        <label class="f-field"><span class="f-label">Estado</span>
+          <select id="sf-state">
+            <option value="all" ${filters.state === 'all' ? 'selected' : ''}>Todos</option>
+            <option value="learned" ${filters.state === 'learned' ? 'selected' : ''}>Aprendidos</option>
+            <option value="learning" ${filters.state === 'learning' ? 'selected' : ''}>Não aprendidos</option>
+          </select></label>
+        <button class="search-clear" id="sf-clear">Limpar filtros</button>
+      </div>
+      ${!q && recents.length ? `
+      <div class="recent-searches">
+        <p class="f-label">Buscas recentes</p>
+        <div class="recent-list">${recents.map(r =>
+          `<button data-recent="${esc(r)}">${esc(r)}</button>`).join('')}
+          <button class="recent-clear" id="recent-clear">Limpar</button>
+        </div>
+      </div>` : ''}
+      <div class="search-results" aria-live="polite">
+        ${!q ? '<p class="empty">Digite para buscar em tudo que tu já salvaste.</p>'
+          : hits.length ? `<p class="search-count">${plural(hits.length, 'resultado', 'resultados')}</p>` +
+            hits.map(({ lk, cat, item }) => `
+            <button class="word-row search-row" data-lk="${lk}" data-cat="${esc(cat.id)}" data-term="${esc(item.term)}">
+              <span class="search-term">${esc(item.term)}${item.reading ? ` <span class="pron">${esc(item.reading)}</span>` : ''}</span>
+              <span class="search-meta">${lk === 'en' ? 'English' : '日本語'} · ${esc(cat.title)}${item.learned ? ' · aprendido' : ''}</span>
+              <span class="search-meaning">${esc(item.meaning)}</span>
+            </button>`).join('')
+          : `<p class="empty">Nada encontrado para “${esc(query.trim())}” com esses filtros.</p>`}
+      </div>
     </section>
-    ${bottomNav('search')}
-    </div>`;
-  document.getElementById('back').addEventListener('click', showMenu);
-  document.getElementById('search-clear')?.addEventListener('click', () => showSearch(''));
-  document.getElementById('search-add-word')?.addEventListener('click', () => {
-    const cat = L.categories.find(c => c.type !== 'texts');
-    showItemForm(cat, null);
-    const term = document.querySelector('[name="term"]');
-    if (term) term.value = query.trim();
-  });
-  document.getElementById('search-add-text')?.addEventListener('click', () => showTextForm(null));
-  const input = document.getElementById('global-search');
+    ${bottomNav('search')}</div>`;
+  const input = document.getElementById('search-input');
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
-  let debounce = null;
+  const remember = value => {
+    const v = value.trim();
+    if (v.length < 2) return;
+    META.recentSearches = [v, ...(META.recentSearches || [])
+      .filter(r => r.toLowerCase() !== v.toLowerCase())].slice(0, 8);
+    saveMeta();
+  };
+  let timer = null;
   input.addEventListener('input', () => {
-    clearTimeout(debounce);
-    debounce = setTimeout(() => showSearch(input.value), 250);
+    clearTimeout(timer);
+    timer = setTimeout(() => { remember(input.value); showSearch(input.value, filters); }, 180);
   });
-  app.querySelectorAll('[data-hit]').forEach(b =>
-    b.addEventListener('click', () => {
-      const h = hits[+b.dataset.hit];
-      if (h.text) { textIndex = h.idx; showText(); }
-      else showCategory(h.cat, null, h.item.term);
-    }));
+  const refilter = () => showSearch(input.value, {
+    lk: document.getElementById('sf-lang').value,
+    cat: document.getElementById('sf-cat').value,
+    state: document.getElementById('sf-state').value
+  });
+  document.getElementById('sf-lang').addEventListener('change', () => {
+    filters.cat = 'all'; refilter();
+  });
+  document.getElementById('sf-cat').addEventListener('change', refilter);
+  document.getElementById('sf-state').addEventListener('change', refilter);
+  document.getElementById('sf-clear').addEventListener('click', () =>
+    showSearch(input.value, { lk: 'all', cat: 'all', state: 'all' }));
+  document.querySelectorAll('[data-recent]').forEach(b => b.addEventListener('click', () =>
+    showSearch(b.dataset.recent, filters)));
+  document.getElementById('recent-clear')?.addEventListener('click', () => {
+    META.recentSearches = []; saveMeta(); showSearch('', filters);
+  });
+  document.getElementById('search-back').addEventListener('click', () =>
+    lang ? showMenu() : showHome());
+  document.querySelectorAll('.search-row').forEach(b => b.addEventListener('click', () => {
+    remember(query);
+    lang = b.dataset.lk;
+    const cat = DATA.languages[lang].categories.find(c => c.id === b.dataset.cat);
+    const item = cat.items.find(i => i.term === b.dataset.term);
+    if (['collocations','chunks','phrasal-verbs','idioms','expressoes'].includes(cat.id)) {
+      const base = item.base || item.term.split(/\s+/)[0];
+      showCategory(cat, base.charAt(0).toUpperCase(), base);
+    } else showCategory(cat, null, item.term);
+  }));
 }
 
 /* ---------- tela de categoria ---------- */
@@ -765,7 +1426,7 @@ function showCategory(cat, letter = null, selected = null) {
           ${current.chunks?.length ? `<div class="dict-sec"><h3>Chunks</h3><p class="collocs">${current.chunks.slice(0,2).map(esc).join('<br>')}</p></div>` : ''}
           <p class="anki">Está no Anki: ${current.anki ? 'Sim' : 'Não'}${current.learned ? ' · <span class="learned-tag">já aprendi ✓</span>' : ''}</p>
           <div class="item-tools">
-            <button id="learned-item">${current.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button>
+            <button id="speak-item">${ICON.phones} Ouvir palavra</button>${current.sentence ? `<button id="speak-example">Ouvir exemplo</button>` : ""}<button id="learned-item">${current.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button>
             <button id="edit-item">${ICON.pen} Editar</button>
             <button id="del-item" class="danger">${ICON.trash} Apagar</button>
           </div>`
@@ -783,6 +1444,8 @@ function showCategory(cat, letter = null, selected = null) {
     document.getElementById('learned-item').addEventListener('click', () => {
       current.learned = !current.learned; saveLocal(); showCategory(cat, letter, current.term);
     });
+    document.getElementById('speak-item').addEventListener('click', () => speakOnce(current.term, lang));
+    document.getElementById('speak-example')?.addEventListener('click', () => speakOnce(current.sentence, lang));
     document.getElementById('edit-item').addEventListener('click', () => showItemForm(cat, current));
     document.getElementById('del-item').addEventListener('click', () =>
       deleteWithUndo(`Apagar “${current.term}” de ${cat.title}?`,
@@ -850,7 +1513,7 @@ function showFlowCategory(cat, letter=null, word=null){
     ${items.length ? `<div class="flow">
       <div class="flow-step"><h3>1 · Letra</h3><div class="flow-letters">${letters.filter(l=>present.has(l)).map(l=>`<button data-fl="${l}" aria-pressed="${letter===l}" class="${letter===l?'sel':''}">${l}</button>`).join('')}</div></div>
       ${letter?`<div class="flow-step pop-in"><h3>2 · Palavra</h3><input class="flow-search" id="flow-search" type="search" placeholder="digitar / pesquisar a palavra…" autocomplete="off"><div class="flow-words" id="flow-words">${words.map((w,i)=>`<button data-fw="${esc(w)}" aria-pressed="${!!(word&&w.toLowerCase()===word.toLowerCase())}" style="animation-delay:${i*45}ms" class="${word&&w.toLowerCase()===word.toLowerCase()?'sel':''}">${esc(w)}</button>`).join('')||'<p class="empty">Nada com essa letra ainda.</p>'}<p class="empty flow-none" id="flow-none" hidden>Nenhuma palavra com esse filtro. Limpa a busca ou escolhe outra letra.</p></div></div>`:''}
-      ${word?`<div class="flow-step pop-in" id="flow-results"><h3>3 · ${esc(cat.title)} — ${esc(word)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
+      ${word?`<div class="flow-step pop-in" id="flow-results"><h3>3 · ${esc(cat.title)} — ${esc(word)}</h3>${chosen.map((i,idx)=>`<article class="flow-item" style="animation-delay:${idx*110}ms"><strong>${esc(i.term)}</strong>${i.reading?`<span class="pron"> ${esc(i.reading)}</span>`:''}<p class="flow-meaning">${esc(i.meaning)}</p>${i.definition?`<p class="flow-def">${esc(i.definition)}</p>`:''}${i.sentence?`<p class="sentence">“${esc(i.sentence)}”</p>`:''}${(i.sentenceTranslation||i.sentenceMeaning)?`<p class="sentence-meaning">${esc(i.sentenceTranslation||i.sentenceMeaning)}</p>`:''}<div class="item-tools small"><button data-speak="${esc(i.term)}">${ICON.phones} Ouvir</button><button data-learned="${esc(i.term)}">${i.learned ? '↩ ainda não aprendi' : '✓ já aprendi'}</button><button data-edit="${esc(i.term)}">${ICON.pen} Editar</button><button data-del="${esc(i.term)}" class="danger">${ICON.trash} Apagar</button></div></article>`).join('')}</div>`:''}
     </div>` : ''}</section>${bottomNav(lang)}</div>`;
   document.getElementById('back').addEventListener('click',showMenu); bindTabs(); bindSearch();
   document.getElementById('add-item').addEventListener('click',()=>showItemForm(cat,null));
@@ -872,6 +1535,7 @@ function showFlowCategory(cat, letter=null, word=null){
   });
   app.querySelectorAll('[data-fw]').forEach(b=>b.addEventListener('click',()=>showFlowCategory(cat,letter,b.dataset.fw)));
   app.querySelectorAll('[data-learned]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.learned); it.learned=!it.learned; saveLocal(); showFlowCategory(cat,letter,word);}));
+  app.querySelectorAll('[data-speak]').forEach(b=>b.addEventListener('click',()=>speakOnce(b.dataset.speak, lang)));
   app.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>showItemForm(cat,items.find(i=>i.term===b.dataset.edit))));
   app.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const it=items.find(i=>i.term===b.dataset.del); deleteWithUndo(`Apagar “${it.term}”?`,()=>{cat.items=cat.items.filter(i=>i!==it);},()=>showFlowCategory(cat,letter,word));}));
 }
@@ -998,7 +1662,7 @@ function showText() {
         <button id="restart" title="Ouvir do começo" aria-label="Ouvir do começo">${ICON.phones}</button>
         <button id="fwd" title="Avançar frase" aria-label="Avançar frase">${ICON.fwd}</button>
         <button id="next" title="Próximo texto" aria-label="Próximo texto" ${textIndex >= texts.length - 1 ? 'disabled' : ''}>${ICON.nextTrack}</button>
-        <span class="player-sep" aria-hidden="true"></span>
+        <button id="repeat" class="player-mini" aria-pressed="false" title="Repetir o texto ao terminar">Repetir</button><button id="rate" class="player-mini" title="Velocidade da voz">${String(SETTINGS.audioRate).replace(".", ",")}×</button><span class="player-sep" aria-hidden="true"></span>
         <span class="player-title">${esc(t.title)}</span>
         <span class="player-time" id="ptime">00:00 / ${fmtTime(estMsOf(t.text))}</span>
       </div>
@@ -1035,6 +1699,17 @@ function showText() {
   document.getElementById('play').addEventListener('click', () => togglePlay(t));
   document.getElementById('fwd').addEventListener('click', () => advance(t));
   document.getElementById('restart').addEventListener('click', () => speakFrom(t, 0));
+  const repBtn = document.getElementById('repeat');
+  repBtn.classList.toggle('sel', !!window.__lexicoRepeat);
+  repBtn.setAttribute('aria-pressed', String(!!window.__lexicoRepeat));
+  repBtn.addEventListener('click', () => { window.__lexicoRepeat = !window.__lexicoRepeat;
+    repBtn.classList.toggle('sel', window.__lexicoRepeat);
+    repBtn.setAttribute('aria-pressed', String(window.__lexicoRepeat)); });
+  document.getElementById('rate').addEventListener('click', e => {
+    const rates = [0.75, 1, 1.25, 1.5];
+    SETTINGS.audioRate = rates[(rates.indexOf(SETTINGS.audioRate) + 1) % rates.length];
+    saveSettings();
+    e.currentTarget.textContent = String(SETTINGS.audioRate).replace('.', ',') + '×'; });
   document.getElementById('copy-text')?.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(t.text); showToast('Texto copiado.'); }
     catch { showToast('Não consegui copiar neste aparelho.'); }
@@ -1174,6 +1849,7 @@ function speakFrom(t, sentenceIdx) {
 
   const speakNext = () => {
     if (!player || player.sentenceIdx >= sentences.length) {
+      if (player && window.__lexicoRepeat) { speakFrom(t, 0); return; }
       if (player?.timer) clearInterval(player.timer);
       player = null;
       setBar(1); setTime(1);
@@ -1182,7 +1858,7 @@ function speakFrom(t, sentenceIdx) {
     }
     const s = sentences[player.sentenceIdx];
     const started = Date.now();
-    const estMs = Math.max(1200, s.length * 75);
+    const estMs = Math.max(1200, s.length * 75 / SETTINGS.audioRate);
     clearInterval(player.timer);
     player.timer = setInterval(() => {
       if (!player || player.paused) return;
@@ -1212,14 +1888,20 @@ function speakFrom(t, sentenceIdx) {
       window.__lexicoTtsDone = doneId => {
         if (player && player.ttsId === Number(doneId) && !player.paused) advanceSentence();
       };
-      try { window.AndroidLexico.speak(id, s, DATA.languages[lang].speechLang); }
+      try {
+        if (window.AndroidLexico.speakRate)
+          window.AndroidLexico.speakRate(id, s, DATA.languages[lang].speechLang, SETTINGS.audioRate, SETTINGS.voice || '');
+        else window.AndroidLexico.speak(id, s, DATA.languages[lang].speechLang);
+      }
       catch { voiceError(); }
       return;
     }
     const u = new SpeechSynthesisUtterance(s);
     u.lang = DATA.languages[lang].speechLang;
-    const voice = speechSynthesis.getVoices()
-      .find(v => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
+    u.rate = SETTINGS.audioRate;
+    const voice = speechSynthesis.getVoices().find(v => v.name === SETTINGS.voice)
+      || speechSynthesis.getVoices()
+        .find(v => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
     if (voice) u.voice = voice;
     let ended = false;
     u.onend = () => { if (!ended) { ended = true; advanceSentence(); } };

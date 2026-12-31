@@ -3,6 +3,48 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v8.0.0 — 2026-12-30
+
+Funções novas aprovadas pelo Berg, com o layout v7.0.0 preservado
+("o layout está bonito, está legal; se for mudar alguma coisa do
+layout, muda pequenas coisas"). Web e APK juntos, `data.json`
+intocado e base de cada aparelho preservada.
+
+- **Configurações profissionais**, em seções: Aparência (tema
+  Claro/Escuro/Sistema, tamanho da fonte, reduzir animações),
+  Dados e backup, Google Drive manual, Estudo, Áudio e Sobre
+  (versão visível).
+- **Tema escuro editorial** em todas as telas, respeitando o
+  sistema na primeira visita; fonte Pequena/Normal/Grande.
+- **Backup de verdade**: salvar JSON datado no celular
+  (Downloads), compartilhar, exportar notas legíveis em Markdown,
+  importar com prévia/contagem, snapshot automático antes de
+  substituir/restaurar/apagar e desfazer depois. Aviso de
+  alterações desde o último backup.
+- **Google Drive manual**: "Salvar no Google Drive" abre o
+  seletor do Android para escolher Drive/pasta; "Restaurar do
+  Google Drive" abre o seletor de arquivo. Sem login nosso e sem
+  sincronização automática. No navegador, baixa/compartilha o
+  arquivo para enviar ao Drive manualmente.
+- **Revisão do dia**: flashcards EN/JP com revelar resposta,
+  "Aprendi"/"Revisar depois" e repetição espaçada leve
+  (1/3/7/14/30/60 dias), fila de vencidos + novos e progresso
+  da sessão.
+- **Áudio melhor**: velocidade 0,75×–1,5×, repetir o texto,
+  ouvir palavra/expressão e exemplo, escolha de voz quando o
+  aparelho/navegador oferece vozes.
+- **Busca melhor**: filtros por idioma, categoria e
+  aprendido/não aprendido, buscas recentes e limpar filtros —
+  mantendo busca sem acento e palavra exata primeiro.
+- **Adicionar mais rápido**: colar um texto, detectar candidatos
+  ainda não salvos e confirmar antes de salvar, sem inventar
+  significados.
+- **Progresso simples**: itens por idioma/categoria, revisados
+  hoje, fila de revisão e sequência de dias.
+- **Offline/instalável na web (PWA)**: manifest, ícones e
+  service worker (rede primeiro, cache como reserva), com aviso
+  de nova versão em vez de prender numa versão velha.
+
 ## v7.0.0 — 2026-12-30
 
 Novo estilo visual a pedido do Berg, com referência no Journalistic –

@@ -16,7 +16,7 @@ Site simples, mas bem feito: HTML, CSS e JavaScript puros, sem build.
    os dados das planilhas ficam espelhados em [`data.json`](data.json) — quando
    entrar palavra ou texto novo na planilha, o `data.json` é atualizado junto.
 
-## As telas (v7.0)
+## As telas (v8.0)
 
 Visual editorial minimalista, com referência no Journalistic – Micro
 Journal: fundo branco, muito espaço vazio, serifada nos títulos e no
@@ -28,7 +28,7 @@ sombras ou capa colorida.
   contagem de itens com "hoje" em âmbar e os idiomas em lista
   (**English** / **日本語 · Japonês**). **Abrir o dicionário** leva à
   escolha de idioma, também em linhas editoriais.
-- **Menu:** lista simples de categorias com ícone de linha e contagem;
+- **Menu:** índice editorial numerado de categorias com contagem;
   busca e opções (backup/importar) no cabeçalho.
 - **Categoria:** abas de texto para trocar de categoria, índice por
   letra, lista de palavras com bullets e verbete de dicionário
@@ -110,4 +110,20 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v6.0.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v8.0.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+
+## Novidades da v8.0
+
+- **Configurações** em seções (Aparência, Dados e backup, Google
+  Drive manual, Estudo, Áudio, Sobre): tema Claro/Escuro/Sistema,
+  tamanho da fonte e reduzir animações.
+- **Backup**: salvar/compartilhar JSON datado, notas legíveis em
+  Markdown, importar com prévia, snapshot automático e desfazer.
+- **Google Drive manual**: salvar/restaurar pelo seletor do
+  Android, sem login e sem sincronização automática.
+- **Revisão do dia** com flashcards e repetição espaçada leve,
+  **progresso** simples e **colar texto** para adicionar
+  candidatos confirmados.
+- **Áudio** com velocidade, repetir e escolha de voz; **busca**
+  com filtros e recentes.
+- **PWA**: instalável e offline depois do primeiro acesso.

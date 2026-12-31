@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#ffffff"/>
+  <text x="256" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="320" font-weight="700" fill="#161616" text-anchor="middle">L</text>
+  <line x1="154" y1="410" x2="358" y2="410" stroke="#d97706" stroke-width="14"/>
+</svg>
