@@ -52,7 +52,7 @@ assert.ok(Core.reviewInterval('good', 2) >= 3);
 assert.ok(Core.reviewInterval('easy', 4) > Core.reviewInterval('hard', 4));
 
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-assert.match(app, /APP_VERSION = '9\.3\.0'/);
+assert.match(app, /APP_VERSION = '9\.3\.1'/);
 assert.ok(!app.includes('innerHTML = item.term'), 'não injeta termo cru');
 const driveConfig = fs.readFileSync(path.join(__dirname, '..', 'drive-config.js'), 'utf8');
 assert.match(driveConfig, /drive\.file/);
@@ -88,6 +88,18 @@ const jaData = Core.ensureIds({ languages: {
   ja: { categories: [], texts: [{ title: '春', text: 'さくらです。\n春です。', newWords: [] }] },
 } });
 assert.equal(jaData.languages.ja.texts[0].text, 'さくらです。\n\n春です。');
+/* v9.3.1: reprodução real JP, \n literal e texto JP na aba errada */
+assert.equal(Core.normalizeStudyText(
+  'これはてすとです。さくらがさきます。\nかわがながれます。とりがうたいます。', 'ja'),
+  'これはてすとです。さくらがさきます。\n\nかわがながれます。とりがうたいます。');
+assert.equal(Core.normalizeStudyText(
+  'これはてすとです。さくらがさきます。\\nかわがながれます。とりがうたいます。', 'ja'),
+  'これはてすとです。さくらがさきます。\n\nかわがながれます。とりがうたいます。');
+assert.equal(Core.normalizeStudyText(
+  'これはてすとです。さくらがさきます。\nかわがながれます。とりがうたいます。', 'en'),
+  'これはてすとです。さくらがさきます。\n\nかわがながれます。とりがうたいます。');
+assert.equal(Core.normalizeStudyText('First paragraph.\\n\\nSecond paragraph.', 'en'),
+  'First paragraph.\n\nSecond paragraph.');
 
 
 /* v9.3.0: base publicada vazia + migração segura do seed antigo */

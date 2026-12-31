@@ -11,7 +11,7 @@ const manifest = JSON.parse(read('manifest.webmanifest'));
 assert.equal(manifest.display, 'standalone');
 assert.ok(manifest.shortcuts.length >= 2);
 const sw = read('sw.js');
-assert.match(sw, /my-lexico-v9\.3\.0/);
+assert.match(sw, /my-lexico-v9\.3\.1/);
 assert.match(sw, /SKIP_WAITING/);
 const installBlock = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf("addEventListener('message'"));
 assert.ok(!installBlock.includes('skipWaiting'), 'service worker não ativa sozinho no install');
@@ -31,7 +31,7 @@ assert.match(privacy, /claudeberguy-ops\.github\.io\/my-lexico\/privacy\.html/);
 assert.match(driveConfig, /oauthStatus: 'production'/);
 assert.match(index, /api\.elevenlabs\.io/);
 const appJs = read('app.js');
-assert.match(appJs, /APP_VERSION = '9\.3\.0'/);
+assert.match(appJs, /APP_VERSION = '9\.3\.1'/);
 assert.match(appJs, /textMarkMode/);
 assert.match(appJs, /requireTranslation/);
 assert.match(appJs, /resetAllLocal/);
@@ -77,3 +77,10 @@ assert.ok(!appJs.includes('cover-settings'), 'sem duplicação de Configuraçõe
 assert.match(css, /\.heat-cell\.level-3/);
 assert.match(css, /\.history-row/);
 assert.match(css, /\.settings-gear/);
+
+/* v9.3.1: teste profundo — aprendida, JP e título */
+assert.match(appJs, /findVocabAll/);
+assert.match(appJs, /data-unlearn/);
+assert.match(appJs, /marcada como aprendida/);
+assert.ok(!/study-title.*studied \? 'hl'/.test(appJs), 'titulo sem grifo');
+assert.ok(!/text-title.*studied \? 'hl'/.test(appJs), 'lista sem grifo no titulo');

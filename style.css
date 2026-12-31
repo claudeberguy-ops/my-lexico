@@ -784,3 +784,9 @@ button.history-row:hover strong{color:var(--amber-text)}
   .daily-word-main strong{font-size:1.55rem}
   .home-languages .count{max-width:42%;font-size:.84rem}
 }
+
+/* ---------- v9.3.1: aprendida reversível, título sem grifo ---------- */
+.learned-actions{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.learned-actions .learned-tag{min-height:24px}
+.learned-actions .learn-btn{min-height:44px}
+.study-title mark,.text-title mark,.player-title mark{background:transparent;padding:0}

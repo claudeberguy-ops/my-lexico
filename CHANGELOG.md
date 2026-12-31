@@ -3,6 +3,28 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v9.3.1 — 2026-12-30
+
+Correções dos erros encontrados no teste profundo da v9.3.0 no Chrome,
+no site e no APK, sem mudar layout, base vazia ou histórico.
+
+- **“✓ já aprendi” confiável**: clicar no botão move a palavra de
+  Palavra p/ aprender para Palavra aprendida mesmo se houver duplicados
+  antigos em categorias diferentes ou se a palavra estiver só em
+  `newWords` sem verbete (inclusive após exclusão/tombstone). Mostra
+  confirmação, registra Aprendido no histórico/heatmap, persiste ao
+  recarregar e oferece Desfazer; palavra aprendida também tem
+  “↩ voltar” para p/ aprender. Vale EN e JP.
+- **Parágrafos japoneses em todos os caminhos**: criar, editar,
+  recarregar, importar/backup e migração preservam parágrafos JP com
+  Enter simples ou linha em branco, sem espaço indevido. Sequência
+  literal `\n` colada/digitada vira quebra de parágrafo, e texto
+  predominantemente japonês é normalizado como japonês mesmo se entrar
+  pela aba errada. Comportamento EN preservado.
+- **Título sem grifo**: título do texto na lista, na página e no player
+  nunca recebe destaque de palavra/estudado; grifos e destaques ficam só
+  no corpo do texto.
+
 ## v9.3.0 — 2026-12-30
 
 Todas as melhorias combinadas na noite de 2026-12-30, web e APK juntos,

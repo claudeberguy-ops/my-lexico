@@ -114,7 +114,7 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v9.3.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v9.3.1** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
 
 ## Novidades da v8.0
 
@@ -238,3 +238,13 @@ testes estáticos, validação JSON e varredura básica de segredos.
   Histórico é local e entra no backup completo/Drive.
 - Engrenagem de Configurações no topo direito do Início e de
   English/日本語, fora da barra inferior.
+
+
+## v9.3.1 — correções do teste profundo
+
+- “✓ já aprendi” move a palavra mesmo com duplicados antigos ou verbete
+  faltando, com confirmação, histórico, persistência, Desfazer e
+  “↩ voltar” para p/ aprender, em EN e JP.
+- Parágrafos japoneses preservados ao criar/editar/recarregar/importar,
+  com Enter simples, linha em branco ou sequência literal `\n`.
+- Título do texto sem grifo; destaques só no corpo.

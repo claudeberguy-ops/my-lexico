@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '9.3.0';
+const APP_VERSION = '9.3.1';
 const SCHEMA_VERSION = 2;
 const Core = window.LexicoCore;
 let textIndex = 0;
@@ -537,33 +537,46 @@ function mergePublished(local, published) {
 /* Vocabulário do texto com áudio tem que existir nas categorias:
    palavra nova de um texto que ainda não está em nenhuma categoria entra
    (palavras soltas no EN; hiragana/katakana/kanji/expressões no JP). */
+const vocabKey = term => fold(String(term ?? '').trim()).replace(/\s+/g, ' ');
+function findVocabAll(L, term) {
+  const q = vocabKey(term);
+  const hits = [];
+  for (const c of L?.categories || []) for (const i of c.items || [])
+    if (vocabKey(i.term) === q) hits.push({ cat: c, item: i });
+  return hits;
+}
 function findVocab(L, term) {
-  const q = String(term).toLowerCase();
-  for (const c of L.categories) for (const i of c.items || [])
-    if (i.term.toLowerCase() === q) return { cat: c, item: i };
-  return null;
+  const hits = findVocabAll(L, term);
+  return hits.find(hit => hit.item.meaning?.trim() &&
+    hit.item.meaning.trim() !== '(significado a preencher)') || hits[0] || null;
+}
+function textVocabCategoryId(lk, word) {
+  if (lk !== 'ja') return 'palavras-soltas';
+  return /[\u30a0-\u30ff]/.test(word) ? 'katakana'
+    : /[\u4e00-\u9fff]/.test(word)
+      ? (word.length > 1 ? 'expressoes' : 'kanji')
+      : (word.length > 4 ? 'expressoes' : 'hiragana');
 }
 function ensureTextVocab() {
   for (const lk of ['en', 'ja']) {
     const L = DATA?.languages?.[lk]; if (!L) continue;
     for (const t of L.texts || []) for (const w of t.newWords || []) {
       if (!w || findVocab(L, w)) continue;
-      let catId = 'palavras-soltas';
-      if (lk === 'ja') catId = /[\u30a0-\u30ff]/.test(w) ? 'katakana'
-        : /[\u4e00-\u9fff]/.test(w) ? (w.length > 1 ? 'expressoes' : 'kanji') : (w.length > 4 ? 'expressoes' : 'hiragana');
+      const catId = textVocabCategoryId(lk, w);
       const cat = L.categories.find(c => c.id === catId);
       if (cat && !isTombstoned(lk, catId, { term: w }))
-        (cat.items = cat.items || []).push(ensureData({ languages: { en: { categories: [], texts: [] }, ja: { categories: [], texts: [] } } }) &&
+        (cat.items = cat.items || []).push(
           { id: Core.stableId('item', lk, catId, w), term: w,
             meaning: '(significado a preencher)', sentence: '', anki: false,
             learned: false, favorite: false, tags: [], fromText: t.title });
     }
   }
 }
-/* já aprendeu? (marcado no item da categoria) — palavra aprendida NÃO grifa no texto */
+/* já aprendeu? Se houver duplicados antigos, só conta como aprendida
+   quando todos estão aprendidos; o botão corrige todos de uma vez. */
 function isLearned(term) {
-  const hit = findVocab(DATA.languages[lang], term);
-  return !!hit?.item.learned;
+  const hits = findVocabAll(DATA.languages[lang], term);
+  return hits.length > 0 && hits.every(hit => !!hit.item.learned);
 }
 /* download que funciona no navegador E no APK: no WebView o clique num
    link blob: não baixa nada (sem DownloadListener), então no app quem
@@ -1678,7 +1691,8 @@ function showSettings(backTo) {
 }
 function infoPageContent(slug) {
   const pages = {
-    news: { title: `Novidades da v${APP_VERSION}`, body: `<p><strong>Base vazia:</strong> English e 日本語 começam sem textos nem verbetes de exemplo. As categorias continuam lá, prontas para a tua própria base. Quem tinha o exemplo antigo salvo neste aparelho tem só esse exemplo removido; itens adicionados ou editados de forma substancial ficam.</p>
+    news: { title: `Novidades da v${APP_VERSION}`, body: `<p><strong>Correções do teste profundo:</strong> “✓ já aprendi” agora move a palavra mesmo com duplicados antigos ou verbete faltando, mostra confirmação, registra no histórico e pode desfazer/voltar. Parágrafos japoneses ficam separados também com Enter simples, linha em branco ou sequência \\n colada. O título do texto não recebe grifo; destaque fica só no corpo.</p>
+    <p><strong>Base vazia:</strong> English e 日本語 começam sem textos nem verbetes de exemplo. As categorias continuam lá, prontas para a tua própria base. Quem tinha o exemplo antigo salvo neste aparelho tem só esse exemplo removido; itens adicionados ou editados de forma substancial ficam.</p>
     <p><strong>Início de estudo:</strong> continuar de onde parou, revisão de hoje, dias estudados, palavra do dia da tua base, idiomas com última atividade e recentes — sem sair do visual editorial.</p>
     <p><strong>Histórico e status:</strong> em Estudo, Revisão de hoje · Progresso · Histórico. O histórico registra adicionado, editado, aprendido, revisado, texto estudado e removido, com filtros simples. Verbete e texto mostram status, datas e próximo retorno quando houver.</p>
     <p><strong>Dias estudados:</strong> calendário de quadradinhos em âmbar, sequência atual, maior sequência e total de dias. Conta revisar, aprender, marcar texto estudado e adicionar palavra/texto; só abrir o app não conta.</p>
@@ -3298,15 +3312,20 @@ function renderStudySentence(sentence, t, unknown) {
     : highlight(part, words)).join('');
 }
 const meaningOf = (L, term) => {
-  const hit = findVocab(L, term);
-  const meaning = hit?.item.meaning?.trim();
-  return meaning && meaning !== '(significado a preencher)' ? meaning : '';
+  for (const hit of findVocabAll(L, term)) {
+    const meaning = hit.item.meaning?.trim();
+    if (meaning && meaning !== '(significado a preencher)') return meaning;
+  }
+  return '';
 };
 const wordRowHtml = (L, w, learned) => `
   <li class="text-word-row">
     <span class="text-word-main"><span class="text-word">${esc(w)}</span>
       <span class="text-word-translation">${esc(meaningOf(L, w) || 'sem tradução ainda')}</span></span>
-    ${learned ? '<span class="learned-tag">aprendida</span>'
+    ${learned
+      ? `<span class="learned-actions"><span class="learned-tag">aprendida</span>
+          <button class="learn-btn" data-unlearn="${esc(w)}"
+            title="Voltar para Palavra p/ aprender">↩ voltar</button></span>`
       : `<button class="learn-btn" data-learn="${esc(w)}" title="Já aprendi — sai do grifo">✓ já aprendi</button>`}
   </li>`;
 
@@ -3339,7 +3358,7 @@ function showTextList() {
     ${texts.length ? `<ul class="text-list">${texts.map((t, i) => `
       <li class="text-row ${t.studied ? 'studied' : ''}">
         <button class="text-open" data-open="${i}">
-          <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${esc(t.title)}</span>
+          <span class="text-title">${ICON.phones} ${esc(t.title)}</span>
           <span class="text-meta">${plural((t.newWords || []).filter(w => !isLearned(w)).length, 'palavra nova', 'palavras novas')}${t.anki ? ' · no Anki' : ''}</span>
         </button>
         <button class="studied-toggle ${t.studied ? 'is-studied' : ''}" data-studied="${i}" aria-pressed="${!!t.studied}"
@@ -3395,7 +3414,7 @@ function showText() {
       ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
-    <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${ransom(t.title, 'ransom-text-title')}</span></h2>
+    <h2 class="study-title">${ransom(t.title, 'ransom-text-title')}</h2>
     ${statusHtml(lang, 'texto-com-audio', t, 'text')}
     <p class="mark-legend" aria-label="Legenda das marcações">
       <span><mark>palavra p/ aprender</mark></span>
@@ -3510,19 +3529,57 @@ function showText() {
   document.getElementById('studied-btn').addEventListener('click', () => {
     toggleTextStudied(t); showText();
   });
-  app.querySelectorAll('[data-learn]').forEach(b =>
-    b.addEventListener('click', () => {
-      const hit = findVocab(L, b.dataset.learn);
-      if (hit && !hit.item.learned) {
-        hit.item.learned = true; stampRecord(hit.item);
-        recordActivity('learned', { lang, categoryId: hit.cat.id, item: hit.item,
-          detail: `Aprendida no texto “${t.title}”`, study: true });
-      }
+  const setTextWordLearned = (term, learned, { feedback = true } = {}) => {
+    const cleanTerm = String(term || '').trim();
+    if (!cleanTerm) return;
+    let hits = findVocabAll(L, cleanTerm);
+    if (!hits.length) {
+      /* Palavra só em newWords (ex.: verbete apagado/tombstone) não pode
+         deixar o botão morto: cria o verbete já no estado escolhido. */
+      const catId = textVocabCategoryId(lang, cleanTerm);
+      const cat = L.categories.find(c => c.id === catId) ||
+        L.categories.find(c => c.type !== 'texts');
+      if (!cat) { showToast('Não achei uma categoria para guardar essa palavra.'); return; }
+      META.tombstones = (META.tombstones || []).filter(tomb =>
+        !(tomb.lang === lang && tomb.categoryId === cat.id &&
+          vocabKey(tomb.label) === vocabKey(cleanTerm)));
+      const item = stampRecord({ id: Core.stableId('item', lang, cat.id, cleanTerm),
+        term: cleanTerm, meaning: '(significado a preencher)', sentence: '',
+        anki: false, learned, favorite: false, tags: [], fromText: t.title }, true);
+      (cat.items = cat.items || []).push(item);
+      hits = [{ cat, item }];
+    }
+    let changed = false;
+    for (const hit of hits) {
+      if (!!hit.item.learned !== learned) changed = true;
+      hit.item.learned = learned;
+      stampRecord(hit.item);
+    }
+    if (learned) {
       t.highlights = textHighlights(t).filter(h =>
-        !(h.kind === 'word' && normMark(h.text) === normMark(b.dataset.learn)));
-      t.userMarks = (t.userMarks || []).filter(m => normMark(m) !== normMark(b.dataset.learn));
-      saveLocal(); showText();
-    }));
+        !(h.kind === 'word' && normMark(h.text) === normMark(cleanTerm)));
+      t.userMarks = (t.userMarks || []).filter(m => normMark(m) !== normMark(cleanTerm));
+    }
+    if (changed) {
+      const primary = hits.find(hit => hit.item.meaning?.trim() &&
+        hit.item.meaning.trim() !== '(significado a preencher)') || hits[0];
+      recordActivity(learned ? 'learned' : 'edited',
+        { lang, categoryId: primary.cat.id, item: primary.item,
+          detail: learned ? `Aprendida no texto “${t.title}”`
+            : `Voltou para p/ aprender no texto “${t.title}”`,
+          study: learned });
+    }
+    saveLocal(); showText();
+    if (feedback) {
+      showToast(learned ? `“${cleanTerm}” marcada como aprendida ✓`
+        : `“${cleanTerm}” voltou para Palavra p/ aprender.`,
+        'Desfazer', () => setTextWordLearned(cleanTerm, !learned, { feedback: false }));
+    }
+  };
+  app.querySelectorAll('[data-learn]').forEach(b =>
+    b.addEventListener('click', () => setTextWordLearned(b.dataset.learn, true)));
+  app.querySelectorAll('[data-unlearn]').forEach(b =>
+    b.addEventListener('click', () => setTextWordLearned(b.dataset.unlearn, false)));
   document.getElementById('edit-text').addEventListener('click', () => showTextForm(t));
   document.getElementById('del-text').addEventListener('click', () =>
     deleteWithUndo(`Apagar o texto “${t.title}”?`, () => {
@@ -3689,7 +3746,10 @@ function showText() {
       (cat.items = cat.items || []).push(item);
       hit = { cat, item, created: true };
     } else {
-      hit.item.learned = learned;
+      for (const duplicate of findVocabAll(L, ph)) {
+        duplicate.item.learned = learned;
+        stampRecord(duplicate.item);
+      }
       if (meaning) hit.item.meaning = meaning;
       if (example) hit.item.sentence = example;
       stampRecord(hit.item);

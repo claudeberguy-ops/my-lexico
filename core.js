@@ -19,8 +19,17 @@
   const stableId = (kind, lang, category, label) =>
     `${kind}-${lang}-${category || 'text'}-${hash(`${lang}|${category || ''}|${fold(label).trim()}`)}`;
   function normalizeStudyText(value, lang) {
-    const raw = String(value ?? '').replace(/\r\n?/g, '\n');
-    if (lang === 'ja') {
+    /* Alguns caminhos reais de digitação/colagem entregam a sequência
+       literal \n em vez de Enter; num texto de estudo isso é quebra de
+       parágrafo, não conteúdo. Também trata texto predominantemente
+       japonês como japonês mesmo se criado/importado na aba errada. */
+    const raw = String(value ?? '').replace(/\r\n?/g, '\n')
+      .replace(/\\r\\n|\\n|\\r/g, '\n');
+    const japaneseChars = (raw.match(/[\u3040-\u30ff\u3400-\u9fff]/g) || []).length;
+    const latinChars = (raw.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+    const japaneseText = lang === 'ja' ||
+      (/[\u3040-\u30ff]/.test(raw) && japaneseChars >= latinChars);
+    if (japaneseText) {
       /* japonês: Enter simples já separa parágrafo (linha em branco também);
          não juntar com espaço, que quebraria o texto e o parágrafo */
       return raw.split(/\n+/)
