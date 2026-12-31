@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax, unit and static tests
+        run: npm test
+      - name: Validate JSON
+        run: |
+          python3 -m json.tool data.json > /dev/null
+          python3 -m json.tool manifest.webmanifest > /dev/null
+      - name: Secret scan
+        run: |
+          ! grep -RInE --exclude-dir=.git --exclude=ci.yml \
+            '(ks-pass pass:[A-Za-z0-9]|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{20,})' .
