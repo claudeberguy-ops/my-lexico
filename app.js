@@ -4,7 +4,7 @@ let DATA = null;
 let ORIGINAL = null;      // data.json original (para restaurar)
 let lang = null;          // 'en' | 'ja'
 const LS_KEY = 'my-lexico-data-v4';
-const APP_VERSION = '9.0.0';
+const APP_VERSION = '9.1.0';
 const SCHEMA_VERSION = 2;
 const Core = window.LexicoCore;
 let textIndex = 0;
@@ -13,7 +13,7 @@ const SETTINGS_KEY = 'my-lexico-settings-v1';
 const META_KEY = 'my-lexico-meta-v1';
 const SETTINGS = Object.assign(
   { theme: 'system', font: 'normal', reduceMotion: false, audioRate: 1, voice: '',
-    voiceEn: '', voiceJa: '', reviewNew: 10, reviewLimit: 30,
+    voiceEn: '', voiceJa: '', audioProvider: 'system', reviewNew: 10, reviewLimit: 30,
     reminders: false, backupReminder: true, driveAuto: false, onboardingSeen: false },
   (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } })());
 const META = Object.assign(
@@ -23,6 +23,20 @@ const META = Object.assign(
     drive: { connected: false, account: '', lastUploadAt: null, lastDownloadAt: null,
       lastRevision: null, lastHash: null, state: 'manual' }, lastError: null },
   (() => { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch { return {}; } })());
+/* ElevenLabs: chave da própria pessoa, só neste aparelho. Fica fora de
+   SETTINGS de propósito: backup/exportação/Drive nunca carregam a chave. */
+const ELEVEN_KEY = 'my-lexico-elevenlabs-v1';
+const elevenConfig = () => {
+  try { return Object.assign({ apiKey: '', voiceId: '', model: 'eleven_multilingual_v2' },
+    JSON.parse(localStorage.getItem(ELEVEN_KEY)) || {}); }
+  catch { return { apiKey: '', voiceId: '', model: 'eleven_multilingual_v2' }; }
+};
+function saveElevenConfig(patch) {
+  const next = { ...elevenConfig(), ...patch };
+  try { localStorage.setItem(ELEVEN_KEY, JSON.stringify(next)); } catch { /* sem espaço */ }
+  return next;
+}
+const elevenReady = () => { const c = elevenConfig(); return !!(c.apiKey && c.voiceId); };
 let storageErrorShown = false;
 function storageWrite(key, value) {
   try { localStorage.setItem(key, value); return true; }
@@ -36,6 +50,7 @@ function storageWrite(key, value) {
   }
 }
 function saveSettings() {
+  delete SETTINGS.elevenApiKey; delete SETTINGS.elevenlabsKey; delete SETTINGS.apiKey;
   if (!SETTINGS.voiceEn && SETTINGS.voice) SETTINGS.voiceEn = SETTINGS.voice;
   const ok = storageWrite(SETTINGS_KEY, JSON.stringify(SETTINGS));
   applySettings(); return ok;
@@ -344,7 +359,7 @@ window.__lexicoNativeResult = (id, ok, message = '') => {
   nativeCallbacks.delete(Number(id));
   pending({ ok: !!ok, message: String(message || '') });
 };
-function nativeCall(method, args = []) {
+function nativeCall(method, args = [], timeoutMs = 120000) {
   return new Promise(resolve => {
     const fn = window.AndroidLexico?.[method];
     if (!fn) { resolve({ ok: false, message: 'Ponte Android indisponível.' }); return; }
@@ -352,7 +367,7 @@ function nativeCall(method, args = []) {
     nativeCallbacks.set(id, resolve);
     setTimeout(() => {
       if (nativeCallbacks.delete(id)) resolve({ ok: false, message: 'O Android não confirmou a ação.' });
-    }, 120000);
+    }, timeoutMs);
     try { fn.call(window.AndroidLexico, id, ...args); }
     catch { nativeCallbacks.delete(id); resolve({ ok: false, message: 'A ponte Android falhou.' }); }
   });
@@ -583,8 +598,11 @@ async function parseBackupText(txt) {
 }
 function applyImportedMeta(envelope, full) {
   if (!full || !envelope) return;
-  if (envelope.settings && typeof envelope.settings === 'object')
-    Object.assign(SETTINGS, envelope.settings);
+  if (envelope.settings && typeof envelope.settings === 'object') {
+    const incoming = { ...envelope.settings };
+    delete incoming.elevenApiKey; delete incoming.elevenlabsKey; delete incoming.apiKey;
+    Object.assign(SETTINGS, incoming);
+  }
   if (envelope.meta && typeof envelope.meta === 'object') {
     for (const key of ['review', 'studyDays', 'progressHistory', 'recentSearches', 'tombstones', 'backupHistory'])
       if (envelope.meta[key] != null) META[key] = envelope.meta[key];
@@ -692,6 +710,38 @@ function previewDialog(html, okLabel) {
     back.querySelector('.modal-ok').focus();
   });
 }
+const DEFAULT_SETTINGS = () => ({ theme: 'system', font: 'normal', reduceMotion: false,
+  audioRate: 1, voice: '', voiceEn: '', voiceJa: '', audioProvider: 'system',
+  reviewNew: 10, reviewLimit: 30, reminders: false, backupReminder: true,
+  driveAuto: false, onboardingSeen: false });
+const DEFAULT_META = () => ({ lastBackupAt: null, lastExportAt: null, lastSharedAt: null,
+  lastChangeAt: null, recentSearches: [], review: {}, studyDays: {}, progressHistory: {},
+  snapshot: null, snapshots: [], backupHistory: [], tombstones: [], reviewSession: null,
+  drive: { connected: false, account: '', lastUploadAt: null, lastDownloadAt: null,
+    lastRevision: null, lastHash: null, state: 'manual', lastError: null }, lastError: null });
+/* Zerar tudo: nenhum snapshot/arquivo residual do reset. Não apaga o
+   arquivo remoto do Drive; só desconecta e limpa este aparelho. */
+async function resetAllLocal() {
+  stopAudio();
+  try { await driveDisconnect(null); } catch { /* segue limpando local */ }
+  driveAccessToken = null;
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && (key.startsWith('my-lexico-') || key.startsWith('my-lexico:'))) keys.push(key);
+  }
+  keys.forEach(key => localStorage.removeItem(key));
+  Object.keys(SETTINGS).forEach(key => delete SETTINGS[key]);
+  Object.assign(SETTINGS, DEFAULT_SETTINGS(), { onboardingSeen: true });
+  Object.keys(META).forEach(key => delete META[key]);
+  Object.assign(META, DEFAULT_META());
+  DATA = ORIGINAL ? mergePublished(null, ORIGINAL) : DATA;
+  ensureTextVocab();
+  textIndex = 0; lang = null;
+  applySettings();
+  _lastSavedHash = null;
+  saveLocal(); /* só a base inicial; configurações/meta/snapshot não voltam */
+}
 function restoreData() {
   if (!ORIGINAL) return false;
   DATA = mergePublished(null, ORIGINAL);
@@ -704,6 +754,37 @@ const DRIVE_CONFIG = window.MY_LEXICO_DRIVE_CONFIG || {};
 let driveAccessToken = null;
 let driveTokenClient = null;
 const driveConfigured = () => !!(window.AndroidLexico ? DRIVE_CONFIG.androidClientId : DRIVE_CONFIG.webClientId);
+/* Erro do Google em linguagem acionável, com código seguro (sem token). */
+function driveErrorInfo(error) {
+  const raw = String(error?.message || error || '');
+  const codeMatch = raw.match(/\b(redirect_uri_mismatch|invalid_client|invalid_grant|access_denied|invalid_request|unauthorized_client|popup_closed|popup_failed_to_open|origin_mismatch|idpiframe_initialization_failed)\b/i);
+  const httpMatch = raw.match(/\b(400|401|403|404|429|5\d\d)\b/);
+  const code = (codeMatch?.[1] || (httpMatch ? `HTTP ${httpMatch[1]}` : 'sem-código')).toLowerCase();
+  const hints = {
+    redirect_uri_mismatch: 'O endereço de retorno do login não bateu com o cadastrado no Google. Atualiza o app e tenta de novo; se repetir, o cadastro OAuth precisa de revisão.',
+    invalid_client: 'O Google não reconheceu o cliente OAuth deste app. Atualiza o app; se repetir, o cadastro no Google Cloud precisa de revisão.',
+    origin_mismatch: 'Este endereço do site não está autorizado no cadastro OAuth do Google.',
+    access_denied: 'A autorização foi negada ou cancelada na tela do Google. Nada foi apagado; toca em Conectar para tentar de novo.',
+    popup_closed: 'A janela oficial do Google foi fechada antes de terminar. Toca em Conectar para tentar de novo.',
+    popup_failed_to_open: 'O navegador bloqueou a janela oficial do Google. Permite pop-ups deste site e tenta de novo.',
+    invalid_grant: 'A autorização do Google expirou ou foi revogada. Toca em Conectar para autorizar de novo; nada foi apagado.',
+    'http 401': 'A autorização do Google expirou. Toca em Conectar para autorizar de novo; nada foi apagado.',
+    'http 403': 'O Google recusou o acesso (403). Confere se a conta certa está conectada e se a permissão do Drive foi aceita.',
+    'http 429': 'O Google pediu para esperar um pouco (limite temporário). Tenta de novo em alguns minutos.',
+  };
+  const message = hints[code] || (raw && raw.length < 220 ? raw
+    : 'Não consegui falar com o Google Drive. Confere a conexão e tenta de novo.');
+  return { code, message: `${message} (código: ${code})` };
+}
+function driveFail(error, msg) {
+  const info = driveErrorInfo(error);
+  const needsReauth = /invalid_grant|access_denied|popup_closed|http 401/.test(info.code);
+  driveState({ state: needsReauth ? 'reautorizar' : 'erro',
+    connected: needsReauth ? false : META.drive?.connected,
+    lastError: { at: new Date().toISOString(), code: info.code, message: info.message } });
+  if (msg) msg.textContent = info.message;
+  return info;
+}
 function driveState(patch = {}) {
   META.drive = { ...(META.drive || {}), ...patch };
   saveMeta(); return META.drive;
@@ -727,11 +808,13 @@ async function driveConnectWeb() {
       client_id: DRIVE_CONFIG.webClientId,
       scope: DRIVE_CONFIG.scope || 'https://www.googleapis.com/auth/drive.file',
       callback: response => {
-        if (response.error) return reject(new Error(response.error_description || response.error));
+        if (response.error) return reject(new Error(
+          `${response.error}${response.error_description ? `: ${response.error_description}` : ''}`));
         driveAccessToken = response.access_token;
         resolve(response);
       },
-      error_callback: error => reject(new Error(error?.message || 'Login Google cancelado.'))
+      error_callback: error => reject(new Error(
+        `${error?.type || 'popup_closed'}${error?.message ? `: ${error.message}` : ''}`))
     });
     driveTokenClient.requestAccessToken({ prompt: META.drive?.connected ? '' : 'consent' });
   });
@@ -750,7 +833,9 @@ async function driveFetch(path, options = {}, retried = false) {
   }
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw new Error(`Google Drive respondeu ${response.status}. ${body.slice(0, 180)}`);
+    let detail = '';
+    try { detail = JSON.parse(body)?.error?.message || ''; } catch { /* corpo não-JSON */ }
+    throw new Error(`HTTP ${response.status}${detail ? `: ${detail.slice(0, 160)}` : ''}`);
   }
   return response;
 }
@@ -787,21 +872,17 @@ async function driveConnect(msg) {
   }
   try {
     if (window.AndroidLexico?.driveConnectV9) {
-      const result = await nativeCall('driveConnectV9', [DRIVE_CONFIG.androidClientId]);
+      const result = await nativeCall('driveConnectV9', [DRIVE_CONFIG.androidClientId], 600000);
       if (!result.ok) throw new Error(result.message || 'Login Google cancelado.');
-      driveState({ connected: true, account: result.message || 'Conta Google conectada', state: 'conectado' });
+      driveState({ connected: true, account: result.message || 'Conta Google conectada', state: 'conectado', lastError: null });
     } else {
       await driveConnectWeb();
-      driveState({ connected: true, account: await driveAccountName(), state: 'conectado' });
+      driveState({ connected: true, account: await driveAccountName(), state: 'conectado', lastError: null });
     }
     if (msg) msg.textContent = `Google Drive conectado: ${META.drive.account}`;
     return true;
   } catch (error) {
-    const needsReauth = /invalid_grant|expired|revoked|access_denied|cancel/i.test(error.message || '');
-    driveState({ state: needsReauth ? 'reautorizar' : 'erro', connected: needsReauth ? false : META.drive?.connected });
-    if (msg) msg.textContent = needsReauth
-      ? 'A autorização do Google expirou ou foi cancelada. Toca em Conectar para autorizar de novo; nada foi apagado.'
-      : error.message || 'Não consegui conectar o Google Drive.';
+    driveFail(error, msg);
     return false;
   }
 }
@@ -812,6 +893,7 @@ async function driveDownloadEnvelope() {
       if (/não encontrado|not found/i.test(result.message || '')) return null;
       throw new Error(result.message || 'Não consegui baixar do Google Drive.');
     }
+    if (!String(result.message || '').trim()) return null;
     return parseBackupText(result.message);
   }
   const { file } = await driveBackupFile();
@@ -904,11 +986,7 @@ async function driveSaveDirect(msg, automatic = false) {
       : 'Backup salvo direto no Google Drive, na pasta My Lexico.';
     return true;
   } catch (error) {
-    const needsReauth = /invalid_grant|expired|expirou|401|revoked/i.test(error.message || '');
-    driveState({ state: needsReauth ? 'reautorizar' : 'erro', connected: needsReauth ? false : META.drive?.connected });
-    if (msg) msg.textContent = needsReauth
-      ? 'A autorização do Google expirou. Toca em Conectar para autorizar de novo; nada foi apagado.'
-      : error.message || 'Não consegui salvar no Google Drive.';
+    driveFail(error, msg);
     return false;
   }
 }
@@ -931,11 +1009,7 @@ async function driveRestoreDirect(msg, rerender) {
       lastRevision: remote.envelope?.revision || META.drive.lastRevision });
     return true;
   } catch (error) {
-    const needsReauth = /invalid_grant|expired|expirou|401|revoked/i.test(error.message || '');
-    driveState({ state: needsReauth ? 'reautorizar' : 'erro', connected: needsReauth ? false : META.drive?.connected });
-    if (msg) msg.textContent = needsReauth
-      ? 'A autorização do Google expirou. Toca em Conectar para autorizar de novo; nada foi apagado.'
-      : error.message || 'Não consegui restaurar do Google Drive.';
+    driveFail(error, msg);
     return false;
   }
 }
@@ -1016,7 +1090,7 @@ function showSettings(backTo) {
       ? 'A autorização do Google expirou. Reconecta pela tela oficial do Google; o backup no Drive não foi apagado.'
       : drive.connected
         ? `${drive.account || 'Conta Google conectada'} · estado: ${drive.state || 'conectado'}`
-        : 'Conecta pela tela oficial do Google. A senha nunca é pedida dentro do My Lexico. Em teste, só contas autorizadas conectam e a autorização pode expirar.';
+        : 'Conecta pela tela oficial do Google. A senha nunca é pedida dentro do My Lexico. Permissão só para arquivos criados pelo app.';
   app.innerHTML = `
     <div class="book">
     <section class="page settings-page">
@@ -1046,6 +1120,7 @@ function showSettings(backTo) {
       <section class="set-section" aria-label="Conta e sincronização">
         <h2 class="set-section-title">Conta e sincronização</h2>
         <p class="set-note">${esc(driveStatus)}</p>
+        ${drive.lastError ? `<p class="set-note drive-error" role="status">Último erro do Drive (${esc(fmtDateTime(drive.lastError.at))}): ${esc(drive.lastError.message || drive.lastError.code || '')}</p>` : ''}
         <div class="set-row"><div class="set-row-txt">
           <span class="set-row-title">Google Drive direto</span>
           <span class="set-row-desc">Pasta visível “My Lexico”, permissão só para arquivos criados pelo app.</span></div>
@@ -1116,6 +1191,30 @@ function showSettings(backTo) {
 
       <section class="set-section" aria-label="Áudio">
         <h2 class="set-section-title">Áudio</h2>
+        ${segRow('Provedor de voz', 'Sistema/Google do aparelho é grátis e escolhe a melhor voz disponível. ElevenLabs usa a tua própria chave e pode custar crédito da tua conta.', 'audioProvider',
+          [['system', 'Sistema/Google'], ['elevenlabs', 'ElevenLabs']], SETTINGS.audioProvider || 'system')}
+        <div class="set-row eleven-row"><div class="set-row-txt">
+          <span class="set-row-title">Chave ElevenLabs (só neste aparelho)</span>
+          <span class="set-row-desc">Cola a tua chave aqui no app — nunca no chat. Ela não entra em backup, exportação nem Drive. Sem chave/crédito, o app volta para a voz do aparelho.</span></div>
+          <input class="set-input" type="password" id="set-eleven-key" autocomplete="off"
+            placeholder="${elevenConfig().apiKey ? 'chave guardada neste aparelho' : 'colar chave ElevenLabs'}"
+            aria-label="Chave ElevenLabs"></div>
+        <div class="set-row eleven-row"><div class="set-row-txt">
+          <span class="set-row-title">Voice ID do ElevenLabs</span>
+          <span class="set-row-desc">ID da voz na tua conta ElevenLabs.</span></div>
+          <input class="set-input" type="text" id="set-eleven-voice" autocomplete="off"
+            value="${esc(elevenConfig().voiceId)}" placeholder="voice ID"
+            aria-label="Voice ID do ElevenLabs"></div>
+        <div class="set-row eleven-row"><div class="set-row-txt">
+          <span class="set-row-title">Modelo ElevenLabs</span>
+          <span class="set-row-desc">Padrão multilíngue; troca só se souberes o nome do modelo.</span></div>
+          <input class="set-input" type="text" id="set-eleven-model" autocomplete="off"
+            value="${esc(elevenConfig().model)}" placeholder="eleven_multilingual_v2"
+            aria-label="Modelo ElevenLabs"></div>
+        ${actionRow('set-eleven-test', ICON.phones, 'Testar voz ElevenLabs',
+          elevenReady() ? 'Ouvir uma frase curta (usa crédito da tua conta).' : 'Preenche chave e voice ID primeiro.', '')}
+        ${elevenConfig().apiKey ? actionRow('set-eleven-clear', ICON.trash, 'Remover chave ElevenLabs',
+          'Apaga a chave guardada neste aparelho.', '') : ''}
         ${segRow('Velocidade da voz', 'Vale para palavra, exemplo e texto.', 'audioRate',
           [[0.75, '0,75×'], [1, '1×'], [1.25, '1,25×'], [1.5, '1,5×']], SETTINGS.audioRate)}
         ${voiceSelect('set-voice-en', enVoices, SETTINGS.voiceEn, 'Voz em inglês')}
@@ -1136,7 +1235,7 @@ function showSettings(backTo) {
           <span class="set-row-title">Base deste aparelho</span>
           <span class="set-row-desc">Cada aparelho tem a sua. A base publicada em data.json é pública no site/GitHub; inserções locais não sobem sozinhas.</span></div>
           <span class="set-row-value">${countItems(DATA)} itens/textos</span></div>
-        ${actionRow('set-news', ICON.book, 'Novidades da versão', 'O que mudou na v9.0.0.', '')}
+        ${actionRow('set-news', ICON.book, 'Novidades da versão', 'O que mudou na v9.1.0.', '')}
         ${actionRow('set-help', ICON.book, 'Ajuda', 'Backup, Drive, voz, Anki, importar e offline.', '')}
         ${actionRow('set-privacy', ICON.book, 'Privacidade', 'O que fica no aparelho e o que só sai quando tu envias.', '')}
         ${actionRow('set-install', ICON.download, 'Instalar o app web', 'Adicionar à tela inicial quando o navegador permitir.', '')}
@@ -1150,6 +1249,8 @@ function showSettings(backTo) {
           `Snapshot de ${fmtDateTime(META.snapshot.at)} · ${esc(META.snapshot.reason || '')}`, '') : ''}
         ${actionRow('set-restore', ICON.trash, 'Restaurar dados originais',
           'Apaga inserções deste aparelho; snapshot completo antes.', '')}
+        ${actionRow('set-reset-all', ICON.trash, 'Zerar tudo neste aparelho',
+          'Sem snapshot e sem arquivo residual: some base local, configurações, revisão, histórico, tokens do Drive e chave ElevenLabs. O arquivo no Drive remoto não é apagado.', '')}
       </section>
 
       <input type="file" id="set-file" accept="application/json,.json" hidden>
@@ -1198,6 +1299,28 @@ function showSettings(backTo) {
     speakOnce('Hello, this is My Lexico.', 'en'));
   document.getElementById('set-voice-test-ja').addEventListener('click', () =>
     speakOnce('こんにちは、マイレキシコです。', 'ja'));
+  document.getElementById('set-eleven-key')?.addEventListener('change', e => {
+    const value = e.target.value.trim();
+    if (value) { saveElevenConfig({ apiKey: value }); e.target.value = '';
+      e.target.placeholder = 'chave guardada neste aparelho';
+      msg.textContent = 'Chave ElevenLabs guardada só neste aparelho.'; }
+  });
+  document.getElementById('set-eleven-voice')?.addEventListener('change', e =>
+    saveElevenConfig({ voiceId: e.target.value.trim() }));
+  document.getElementById('set-eleven-model')?.addEventListener('change', e =>
+    saveElevenConfig({ model: e.target.value.trim() || 'eleven_multilingual_v2' }));
+  document.getElementById('set-eleven-test')?.addEventListener('click', async () => {
+    if (!elevenReady()) { msg.textContent = 'Preenche a chave e o voice ID do ElevenLabs primeiro.'; return; }
+    msg.textContent = 'Testando ElevenLabs…';
+    try {
+      await elevenSpeak('Hello, this is My Lexico with ElevenLabs.', {
+        onDone: () => { msg.textContent = 'ElevenLabs funcionou neste aparelho.'; } });
+      msg.textContent = 'Tocando voz ElevenLabs…';
+    } catch (error) { msg.textContent = error.message || 'ElevenLabs falhou.'; }
+  });
+  document.getElementById('set-eleven-clear')?.addEventListener('click', () => {
+    saveElevenConfig({ apiKey: '' }); rerender();
+  });
   document.getElementById('set-save-phone').addEventListener('click', async () => {
     await exportData(msg); rerender();
   });
@@ -1248,11 +1371,27 @@ function showSettings(backTo) {
     if (restoreData()) { showToast('Dados originais restaurados.'); rerender(); }
     else msg.textContent = 'Não consegui carregar o data.json original.';
   });
-  document.getElementById('set-news').addEventListener('click', () => showInfoPage('Novidades da v9.0.0', `
+  document.getElementById('set-reset-all').addEventListener('click', async () => {
+    const ok = await confirmDialog(
+      'Zerar tudo neste aparelho? Some: base local e inserções, configurações, revisão e progresso, ' +
+      'snapshots, histórico de backups, buscas recentes, conexão/tokens do Google Drive neste aparelho ' +
+      'e a chave ElevenLabs. Não fica snapshot nem arquivo residual do reset. ' +
+      'Fica: a base publicada inicial do app. O arquivo já salvo no teu Google Drive remoto NÃO é apagado.',
+      'Zerar tudo');
+    if (!ok) return;
+    await resetAllLocal();
+    showToast('Tudo zerado neste aparelho, sem arquivo residual.');
+    showHome();
+  });
+  document.getElementById('set-news').addEventListener('click', () => showInfoPage('Novidades da v9.1.0', `
     <p>Histórico e botão voltar previsíveis, deep links, backup completo com mescla,
     IDs estáveis e exclusões sem ressurreição.</p>
-    <p>Conta e sincronização com Google Drive direto pela tela oficial do Google;
-    em teste, só contas autorizadas conectam e pode ser preciso reconectar. Drive manual continua disponível.</p>
+    <p>Texto com áudio: título menor, tradução vermelha menor abaixo da palavra,
+    destaque por palavra/frase/parágrafo, tradução obrigatória ao adicionar do texto,
+    botão Marcar estudado com contorno e player menor.</p>
+    <p>Áudio menos robótico: melhor voz Google/sistema automática e ElevenLabs opcional
+    com a tua própria chave guardada só no aparelho. Login do Drive corrigido e erros
+    do Google agora mostram código acionável. Zerar tudo não deixa arquivo residual.</p>
     <p>Revisão com graus, progresso histórico, voz separada por idioma, player por frases,
     busca em textos/exemplos, favoritos/etiquetas e acessibilidade reforçada.</p>`));
   document.getElementById('set-help').addEventListener('click', () => showInfoPage('Ajuda', `
@@ -1294,7 +1433,9 @@ function showSettings(backTo) {
       `Itens/textos: ${countItems(DATA)}`, `Tema: ${SETTINGS.theme}`,
       `Drive direto: ${driveConfigured() ? (META.drive?.connected ? 'conectado' : 'desconectado') : 'aguardando configuração'}`,
       `Último backup confirmado: ${fmtDateTime(META.lastBackupAt)}`,
-      `Último erro local: ${META.lastError?.message || 'nenhum'}`
+      `Último erro local: ${META.lastError?.message || 'nenhum'}`,
+      `Último erro do Drive: ${META.drive?.lastError ? `${META.drive.lastError.code} em ${fmtDateTime(META.drive.lastError.at)}` : 'nenhum'}`,
+      `Provedor de voz: ${SETTINGS.audioProvider || 'system'}${SETTINGS.audioProvider === 'elevenlabs' ? (elevenReady() ? ' (chave presente)' : ' (sem chave/voice ID)') : ''}`
     ].join('\n');
     try { await navigator.clipboard.writeText(diagnostic); msg.textContent = 'Diagnóstico copiado, sem conteúdo da base.'; }
     catch { msg.textContent = diagnostic; }
@@ -1389,14 +1530,102 @@ function availableVoices() {
   if ('speechSynthesis' in window)
     return speechSynthesis.getVoices()
       .filter(v => /^(en|ja)/i.test(v.lang || ''))
-      .map(v => ({ name: v.name, lang: v.lang }));
+      .map(v => ({ name: v.name, lang: v.lang, local: !!v.localService }));
   return [];
 }
+/* Voz menos robótica sem custo: prefere Google/natural/neural/premium e
+   o sotaque certo (en-US / ja-JP). Vale web e Android (qualidade nativa). */
+function voiceScore(voice, speechLang) {
+  const name = String(voice?.name || '').toLowerCase();
+  const tag = String(voice?.lang || '').toLowerCase().replace('_', '-');
+  const want = String(speechLang || '').toLowerCase();
+  let score = 0;
+  if (tag === want) score += 40;
+  else if (tag.startsWith(want.slice(0, 2))) score += 15;
+  else return -1;
+  if (/google/.test(name)) score += 50;
+  if (/natural|neural|premium|enhanced|wavenet|studio/.test(name)) score += 45;
+  if (/microsoft.*(aria|jenny|guy|ana|natural)/.test(name)) score += 25;
+  if (/samantha|alex|kyoko|otoya/.test(name)) score += 15;
+  if (/compact|espeak|festival|robot/.test(name)) score -= 40;
+  if (voice?.quality) score += Math.min(40, Number(voice.quality) * 8);
+  if (voice?.network) score += 6; /* voz de rede do Google costuma soar melhor */
+  if (voice?.local) score += 2;
+  return score;
+}
+const bestVoiceName = (lk) => {
+  const speechLang = DATA?.languages?.[lk]?.speechLang || (lk === 'ja' ? 'ja-JP' : 'en-US');
+  const ranked = availableVoices()
+    .map(v => ({ v, score: voiceScore(v, speechLang) }))
+    .filter(x => x.score >= 0).sort((a, b) => b.score - a.score);
+  return ranked[0]?.v.name || '';
+};
+const chosenVoiceName = lk =>
+  (lk === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn) || SETTINGS.voice || bestVoiceName(lk);
+
+/* ---------- ElevenLabs opcional (chave da própria pessoa) ---------- */
+let elevenAudio = null;
+let elevenFallbackShown = false;
+function stopEleven() {
+  if (elevenAudio) { try { elevenAudio.pause(); } catch { /* ok */ }
+    if (elevenAudio.src?.startsWith('blob:')) URL.revokeObjectURL(elevenAudio.src);
+    elevenAudio = null; }
+}
+async function elevenSpeak(text, { onDone, onError } = {}) {
+  const cfg = elevenConfig();
+  if (!cfg.apiKey || !cfg.voiceId) throw new Error('ElevenLabs sem chave ou voice ID.');
+  const response = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}?output_format=mp3_44100_128`,
+    { method: 'POST',
+      headers: { 'xi-api-key': cfg.apiKey, 'Content-Type': 'application/json',
+        Accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: cfg.model || 'eleven_multilingual_v2',
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 } }) });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    let message = `ElevenLabs respondeu ${response.status}.`;
+    if (response.status === 401) message = 'ElevenLabs recusou a chave (401). Confere a chave em Configurações > Áudio.';
+    else if (response.status === 402 || /quota|credit/i.test(detail))
+      message = 'ElevenLabs sem crédito/quota nesta conta. Usando a voz do aparelho.';
+    else if (response.status === 422) message = 'ElevenLabs não aceitou o voice ID/modelo (422). Confere em Configurações > Áudio.';
+    throw new Error(message);
+  }
+  const blob = await response.blob();
+  stopEleven();
+  const audio = new Audio(URL.createObjectURL(blob));
+  audio.playbackRate = SETTINGS.audioRate || 1;
+  elevenAudio = audio;
+  audio.onended = () => { if (elevenAudio === audio) elevenAudio = null; onDone?.(); };
+  audio.onerror = () => { if (elevenAudio === audio) elevenAudio = null;
+    onError?.(new Error('Não consegui tocar o áudio do ElevenLabs.')); };
+  await audio.play();
+  return audio;
+}
+const useEleven = () => SETTINGS.audioProvider === 'elevenlabs' && elevenReady();
+function elevenFallback(error) {
+  if (!elevenFallbackShown) {
+    elevenFallbackShown = true;
+    showToast(`${error?.message || 'ElevenLabs falhou.'} Usando a voz do aparelho.`);
+  }
+}
+
 function speakOnce(text, lk) {
+  const speechLang = DATA?.languages?.[lk]?.speechLang || (lk === 'ja' ? 'ja-JP' : 'en-US');
+  if (SETTINGS.audioProvider === 'elevenlabs') {
+    if (!elevenReady()) {
+      showToast('ElevenLabs escolhido, mas falta chave ou voice ID em Configurações > Áudio. Usando a voz do aparelho.');
+    } else {
+      elevenSpeak(text).catch(error => { elevenFallback(error); speakOnceSystem(text, lk); });
+      return true;
+    }
+  }
+  return speakOnceSystem(text, lk);
+}
+function speakOnceSystem(text, lk) {
   const speechLang = DATA?.languages?.[lk]?.speechLang || (lk === 'ja' ? 'ja-JP' : 'en-US');
   try {
     if (window.AndroidLexico?.speakRate) {
-      window.AndroidLexico.speakRate(0, text, speechLang, SETTINGS.audioRate, (lk === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn) || SETTINGS.voice || '');
+      window.AndroidLexico.speakRate(0, text, speechLang, SETTINGS.audioRate, chosenVoiceName(lk));
       return true;
     }
     if (window.AndroidLexico?.speak) { window.AndroidLexico.speak(0, text, speechLang); return true; }
@@ -1404,10 +1633,12 @@ function speakOnce(text, lk) {
   if (!('speechSynthesis' in window)) { showToast('Sem voz disponível neste aparelho/navegador.'); return false; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = speechLang; u.rate = SETTINGS.audioRate;
-  const chosenVoice = lk === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn;
-  const voice = speechSynthesis.getVoices().find(v => v.name === chosenVoice)
-    || speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith(speechLang.slice(0, 2)));
+  u.lang = speechLang; u.rate = SETTINGS.audioRate; u.pitch = 1;
+  const wanted = chosenVoiceName(lk);
+  const voice = speechSynthesis.getVoices().find(v => v.name === wanted)
+    || speechSynthesis.getVoices()
+      .map(v => ({ v, score: voiceScore({ name: v.name, lang: v.lang, local: v.localService }, speechLang) }))
+      .filter(x => x.score >= 0).sort((a, b) => b.score - a.score)[0]?.v;
   if (voice) u.voice = voice;
   speechSynthesis.speak(u);
   return true;
@@ -1869,6 +2100,7 @@ const estMsOf = text => sentencesOf(text).reduce((a, x) => a + Math.max(1200, x.
 function stopAudio() {
   if (player?.timer) clearInterval(player.timer);
   player = null;
+  stopEleven();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   try { window.AndroidLexico?.stopSpeak(); } catch { /* navegador comum */ }
 }
@@ -2441,6 +2673,51 @@ function highlight(text, words) {
     i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join('');
 }
 
+/* ---------- textos com áudio: destaque palavra/frase/parágrafo ---------- */
+let textMarkMode = 'word';   // 'word' | 'phrase' | 'paragraph'
+let textMarkOpen = false;
+const paragraphsOf = text =>
+  String(text || '').split(/\n+/).map(p => p.trim()).filter(Boolean).length
+    ? String(text || '').split(/\n+/).map(p => p.trim()).filter(Boolean)
+    : [String(text || '')];
+const normMark = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function textHighlights(t) {
+  if (!Array.isArray(t.highlights)) t.highlights = [];
+  return t.highlights;
+}
+function toggleTextHighlight(t, kind, text, paraIdx = null) {
+  const clean = String(text || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return false;
+  const list = textHighlights(t);
+  const at = list.findIndex(h => h.kind === kind && normMark(h.text) === normMark(clean) &&
+    (kind !== 'paragraph' || h.paraIdx === paraIdx));
+  if (at >= 0) list.splice(at, 1);
+  else list.push({ id: `hl-${Date.now().toString(36)}-${list.length}`, kind,
+    text: clean, paraIdx });
+  saveLocal();
+  return at < 0;
+}
+function markWordsFor(t, unknown) {
+  const fromHighlights = textHighlights(t)
+    .filter(h => h.kind === 'word' || h.kind === 'phrase')
+    .map(h => h.text)
+    .filter(text => !(text.split(/\s+/).length === 1 && isLearned(text)));
+  const legacy = (t.userMarks || []).filter(text => !isLearned(text));
+  return [...unknown, ...fromHighlights, ...legacy];
+}
+const meaningOf = (L, term) => {
+  const hit = findVocab(L, term);
+  const meaning = hit?.item.meaning?.trim();
+  return meaning && meaning !== '(significado a preencher)' ? meaning : '';
+};
+const wordRowHtml = (L, w, learned) => `
+  <li class="text-word-row">
+    <span class="text-word-main"><span class="text-word">${esc(w)}</span>
+      <span class="text-word-translation">${esc(meaningOf(L, w) || 'sem tradução ainda')}</span></span>
+    ${learned ? '<span class="learned-tag">aprendida</span>'
+      : `<button class="learn-btn" data-learn="${esc(w)}" title="Já aprendi — sai do grifo">✓ já aprendi</button>`}
+  </li>`;
+
 /* lista dos textos já estudados: grifar/marcar se foi estudado ou não */
 function showTextList() {
   setRoute(`#/${lang}/texts`);
@@ -2452,7 +2729,7 @@ function showTextList() {
     <section class="page flip">
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} menu</button>
-      <h1>${ransom('Texto com áudio')}</h1>
+      <h1 class="texts-title">${ransom('Texto com áudio')}</h1>
       ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
@@ -2464,7 +2741,7 @@ function showTextList() {
           <span class="text-title ${t.studied ? 'hl' : ''}">${ICON.phones} ${esc(t.title)}</span>
           <span class="text-meta">${plural((t.newWords || []).filter(w => !isLearned(w)).length, 'palavra nova', 'palavras novas')}${t.anki ? ' · no Anki' : ''}</span>
         </button>
-        <button class="studied-toggle" data-studied="${i}" aria-pressed="${!!t.studied}"
+        <button class="studied-toggle ${t.studied ? 'is-studied' : ''}" data-studied="${i}" aria-pressed="${!!t.studied}"
           title="${t.studied ? 'Estudado — tocar pra desmarcar' : 'Marcar como estudado'}">
           ${t.studied ? 'Estudado ✓' : 'Marcar estudado'}</button>
       </li>`).join('')}</ul>`
@@ -2494,26 +2771,38 @@ function showText() {
   if (!t) return showTextList();
   const unknown = (t.newWords || []).filter(w => !isLearned(w));
   const learnedWords = (t.newWords || []).filter(w => isLearned(w));
+  const paras = paragraphsOf(t.text);
+  let sentenceCursor = 0;
+  const paraHtml = paras.map((para, paraIdx) => {
+    const sentences = sentencesOf(para);
+    const marked = textHighlights(t).some(h => h.kind === 'paragraph' && h.paraIdx === paraIdx);
+    const inner = sentences.map(sentence => {
+      const i = sentenceCursor++;
+      return `<span class="sentence-span" data-sentence="${i}" data-para="${paraIdx}" tabindex="0" role="button"
+          aria-label="Ouvir a partir da frase ${i + 1}">${highlight(sentence, markWordsFor(t, unknown))}</span>`;
+    }).join(' ');
+    return `<p class="study-para ${marked ? 'user-para-mark' : ''}" data-para="${paraIdx}">${inner}</p>`;
+  }).join('');
+  const totalSentences = sentenceCursor;
+  const highlights = textHighlights(t);
   app.innerHTML = `
     <div class="book">${spiral()}${tabsNav('texto-com-audio')}
     <section class="page flip">
     <header class="cat-head">
       <button class="back" id="back">${ICON.back} textos</button>
-      <h1>${ransom('Texto com áudio')}</h1>
+      <h1 class="texts-title">${ransom('Texto com áudio')}</h1>
       ${searchBtn()}
       <button class="add-btn" id="add-text">${ICON.plus} Novo texto</button>
     </header>
     <h2 class="study-title"><span class="${t.studied ? 'hl' : ''}">${ransom(t.title, 'ransom-text-title')}</span></h2>
     <div class="text-grid">
-      <p class="study-text" lang="${lang === 'ja' ? 'ja' : 'en'}">${sentencesOf(t.text).map((sentence, i) =>
-        `<span class="sentence-span" data-sentence="${i}" tabindex="0" role="button"
-          aria-label="Ouvir a partir da frase ${i + 1}">${highlight(sentence, [...unknown, ...(t.userMarks || [])])}</span>`).join(' ')}</p>
+      <div class="study-text" lang="${lang === 'ja' ? 'ja' : 'en'}">${paraHtml}</div>
       <aside class="new-words">
         <h3>Palavras que eu não sabia</h3>
-        ${unknown.length ? `<ul>${unknown.map(w =>
-          `<li>${esc(w)} <button class="learn-btn" data-learn="${esc(w)}" title="Já aprendi — sai do grifo">✓ já aprendi</button></li>`).join('')}</ul>`
+        ${unknown.length ? `<ul>${unknown.map(w => wordRowHtml(L, w, false)).join('')}</ul>`
           : '<p class="empty">Nenhuma — já aprendeu todas.</p>'}
-        ${learnedWords.length ? `<p class="learned-words">já aprendidas (sem grifo): ${learnedWords.map(esc).join(', ')}</p>` : ''}
+        ${learnedWords.length ? `<h3 class="learned-head">Já aprendidas (sem grifo)</h3>
+          <ul>${learnedWords.map(w => wordRowHtml(L, w, true)).join('')}</ul>` : ''}
       </aside>
     </div>
     <footer class="text-footer">
@@ -2523,24 +2812,38 @@ function showText() {
         <button class="icon-btn ${t.anki ? 'on' : ''}" id="anki-toggle" aria-pressed="${!!t.anki}"
           title="Está no Anki: ${t.anki ? 'Sim' : 'Não'} (toca pra alternar)">${ICON.cards}<span>Anki${t.anki ? ' ✓' : ''}</span></button>
         <button class="icon-btn" id="mark-menu-btn" aria-expanded="false"
-          title="Destacar seleção do texto">${ICON.marker}<span>Destacar</span></button>
+          title="Destacar palavra, frase ou parágrafo">${ICON.marker}<span>Destacar</span></button>
         <button class="icon-btn" id="dict-menu-btn" aria-expanded="false"
           title="Adicionar selecionado ao dicionário">${ICON.bookPlus}<span>Dicionário</span></button>
         <button class="icon-btn on" id="mark-toggle" aria-pressed="true"
           title="Ocultar etiquetas e grifos">${ICON.eye}<span>Tags ✓</span></button>
       </div>
-      <div class="foot-pop" id="mark-pop" hidden>
-        <span class="sel-label">seleciona no texto:</span>
+      <div class="foot-pop mark-pop" id="mark-pop" hidden>
+        <div class="mark-mode" role="group" aria-label="Tipo de destaque">
+          ${[['word', 'Palavra'], ['phrase', 'Frase'], ['paragraph', 'Parágrafo']].map(([v, label]) =>
+            `<button type="button" data-mark-mode="${v}" class="${textMarkMode === v ? 'sel' : ''}"
+              aria-pressed="${textMarkMode === v}">${label}</button>`).join('')}
+        </div>
+        <span class="sel-label" id="mark-hint">toca numa palavra do texto pra destacar; toca de novo pra tirar</span>
         <button id="sel-unknown">Não sei</button>
         <button id="sel-known">Já sabia</button>
         <button id="mark-btn">Destacar seleção</button>
-        <button id="studied-btn" aria-pressed="${!!t.studied}">${t.studied ? 'Estudado ✓' : 'Marcar como estudado'}</button>
+        <button id="studied-btn" class="studied-toggle ${t.studied ? 'is-studied' : ''}"
+          aria-pressed="${!!t.studied}">${t.studied ? 'Estudado ✓' : 'Marcar estudado'}</button>
+        ${highlights.length ? `<ul class="highlight-list" aria-label="Destaques deste texto">
+          ${highlights.map(h => `<li><span class="highlight-kind">${{ word: 'palavra', phrase: 'frase', paragraph: 'parágrafo' }[h.kind] || h.kind}</span>
+            <span class="highlight-text">${esc(h.text)}</span>
+            <button type="button" data-remove-highlight="${esc(h.id)}"
+              aria-label="Remover destaque ${esc(h.text)}">remover</button></li>`).join('')}
+        </ul>` : ''}
       </div>
       <div class="foot-pop" id="dict-pop" hidden>
         <label class="sel-label" for="dict-cat">adicionar selecionado em</label>
         <select id="dict-cat">${L.categories.filter(c => c.type !== 'texts').map(c =>
           `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select>
-        <input id="dict-meaning" type="text" autocomplete="off" placeholder="significado (PT) — completa agora ou depois">
+        <label class="sel-label" for="dict-meaning">tradução (PT) *</label>
+        <input id="dict-meaning" type="text" autocomplete="off" required
+          placeholder="tradução obrigatória para adicionar">
         <button id="sel-add-dict">${ICON.plus} adicionar</button>
         <span class="dt-msg" id="sel-msg" role="status"></span>
       </div>
@@ -2559,9 +2862,9 @@ function showText() {
         <span class="player-time" id="ptime">00:00 / ~${fmtTime(estMsOf(t.text))} estimado</span>
       </div>
       <label class="player-seek"><span>Frase</span>
-        <input type="range" id="sentence-seek" min="0" max="${Math.max(0, sentencesOf(t.text).length - 1)}"
+        <input type="range" id="sentence-seek" min="0" max="${Math.max(0, totalSentences - 1)}"
           step="1" value="0" aria-label="Ir para a frase">
-        <span id="sentence-pos">1 de ${sentencesOf(t.text).length}</span></label>
+        <span id="sentence-pos">1 de ${totalSentences}</span></label>
       <div class="voice-note" id="voice-note" hidden>
         <p>Sem voz de ${lang === 'en' ? 'inglês' : 'japonês'} neste aparelho/navegador — os botões de ouvir ficam desligados.
         Instala/ativa uma voz ${lang === 'en' ? 'em inglês' : 'em japonês'} nas configurações de
@@ -2581,8 +2884,11 @@ function showText() {
   app.querySelectorAll('[data-learn]').forEach(b =>
     b.addEventListener('click', () => {
       const hit = findVocab(L, b.dataset.learn);
-      if (hit) { hit.item.learned = true; saveLocal(); }
-      showText();
+      if (hit) hit.item.learned = true;
+      t.highlights = textHighlights(t).filter(h =>
+        !(h.kind === 'word' && normMark(h.text) === normMark(b.dataset.learn)));
+      t.userMarks = (t.userMarks || []).filter(m => normMark(m) !== normMark(b.dataset.learn));
+      saveLocal(); showText();
     }));
   document.getElementById('edit-text').addEventListener('click', () => showTextForm(t));
   document.getElementById('del-text').addEventListener('click', () =>
@@ -2599,11 +2905,6 @@ function showText() {
     speakFrom(t, Math.max(0, (player?.sentenceIdx || 0) - 1)));
   document.getElementById('sentence-seek').addEventListener('change', e =>
     speakFrom(t, Number(e.target.value)));
-  app.querySelectorAll('[data-sentence]').forEach(el => {
-    const go = () => speakFrom(t, Number(el.dataset.sentence));
-    el.addEventListener('click', go);
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-  });
   document.getElementById('restart').addEventListener('click', () => speakFrom(t, 0));
   const repBtn = document.getElementById('repeat');
   repBtn.classList.toggle('sel', !!window.__lexicoRepeat);
@@ -2620,9 +2921,8 @@ function showText() {
     try { await navigator.clipboard.writeText(t.text); showToast('Texto copiado.'); }
     catch { showToast('Não consegui copiar neste aparelho.'); }
   });
-  /* sem voz no aparelho: desabilita e explica, em vez de botão morto */
   const updateVoiceUI = () => {
-    const hasVoice = nativeTts() || ('speechSynthesis' in window && speechSynthesis.getVoices().length > 0);
+    const hasVoice = useEleven() || nativeTts() || ('speechSynthesis' in window && speechSynthesis.getVoices().length > 0);
     for (const id of ['play', 'restart', 'fwd']) {
       const b = document.getElementById(id);
       if (b) { b.disabled = !hasVoice; b.title = hasVoice ? b.title : 'Sem voz disponível neste aparelho/navegador'; }
@@ -2639,17 +2939,46 @@ function showText() {
     speechSynthesis.addEventListener?.('voiceschanged', updateVoiceUI, { once: true });
     setTimeout(updateVoiceUI, 800);
   }
-  const pop = (btnId, popId) => document.getElementById(btnId).addEventListener('click', e => {
-    const el = document.getElementById(popId);
-    const open = el.hidden;
+  const openPop = (btnId, popId, open = true) => {
     document.querySelectorAll('.foot-pop').forEach(x => x.hidden = true);
-    document.querySelectorAll('.icon-btn[aria-expanded]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    document.querySelectorAll('.icon-btn[aria-expanded]').forEach(x => {
+      x.setAttribute('aria-expanded', 'false'); x.classList.remove('on');
+    });
+    const el = document.getElementById(popId);
+    const btn = document.getElementById(btnId);
     el.hidden = !open;
-    e.currentTarget.setAttribute('aria-expanded', String(open));
-    e.currentTarget.classList.toggle('on', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('on', open);
+    if (popId === 'mark-pop') textMarkOpen = open;
+  };
+  const pop = (btnId, popId) => document.getElementById(btnId).addEventListener('click', () => {
+    const el = document.getElementById(popId);
+    openPop(btnId, popId, el.hidden);
   });
   pop('mark-menu-btn', 'mark-pop');
   pop('dict-menu-btn', 'dict-pop');
+  if (textMarkOpen) openPop('mark-menu-btn', 'mark-pop', true);
+  const markHints = {
+    word: 'toca numa palavra do texto pra destacar; toca de novo pra tirar',
+    phrase: 'toca numa frase do texto pra destacar; toca de novo pra tirar',
+    paragraph: 'toca num parágrafo do texto pra destacar; toca de novo pra tirar'
+  };
+  const syncMarkMode = () => {
+    app.querySelectorAll('[data-mark-mode]').forEach(b => {
+      const sel = b.dataset.markMode === textMarkMode;
+      b.classList.toggle('sel', sel); b.setAttribute('aria-pressed', String(sel));
+    });
+    document.getElementById('mark-hint').textContent = markHints[textMarkMode];
+    document.querySelector('.study-text')?.classList.toggle('marking', textMarkOpen);
+  };
+  app.querySelectorAll('[data-mark-mode]').forEach(b =>
+    b.addEventListener('click', () => { textMarkMode = b.dataset.markMode; syncMarkMode(); }));
+  syncMarkMode();
+  app.querySelectorAll('[data-remove-highlight]').forEach(b =>
+    b.addEventListener('click', () => {
+      t.highlights = textHighlights(t).filter(h => h.id !== b.dataset.removeHighlight);
+      saveLocal(); showText();
+    }));
   document.getElementById('anki-toggle').addEventListener('click', () => {
     t.anki = !t.anki; saveLocal(); showText();
   });
@@ -2668,51 +2997,122 @@ function showText() {
     return ph;
   };
   const chosenCat = () => L.categories.find(c => c.id === document.getElementById('dict-cat').value);
+  /* tradução obrigatória ao adicionar a partir do Texto com áudio */
+  const requireTranslation = ph => {
+    if (meaningOf(L, ph)) return true;
+    const input = document.getElementById('dict-meaning');
+    if (input.value.trim()) { input.removeAttribute('aria-invalid'); return true; }
+    openPop('dict-menu-btn', 'dict-pop', true);
+    input.setAttribute('aria-invalid', 'true');
+    document.getElementById('sel-msg').textContent =
+      `Falta a tradução de “${ph}”: preenche a tradução (PT) para adicionar ao dicionário.`;
+    showToast(`Falta a tradução de “${ph}”.`);
+    input.focus();
+    return false;
+  };
   const addToDict = (ph, learned) => {
     const meaning = document.getElementById('dict-meaning')?.value.trim() || '';
     let hit = findVocab(L, ph);
     if (!hit) {
       const cat = chosenCat();
       const item = { id: Core.stableId('item', lang, cat.id, ph), term: ph,
-        meaning: meaning || '(significado a preencher)', sentence: '',
+        meaning, sentence: '',
         anki: false, learned, favorite: false, tags: [], fromText: t.title };
       (cat.items = cat.items || []).push(item);
       hit = { cat, item };
     } else {
       hit.item.learned = learned;
-      if (meaning && (!hit.item.meaning || hit.item.meaning === '(significado a preencher)'))
-        hit.item.meaning = meaning;
+      if (meaning) hit.item.meaning = meaning;
     }
     return hit;
   };
-  const offerComplete = hit => {
-    if (hit.item.meaning && hit.item.meaning !== '(significado a preencher)') return;
-    showToast(`“${hit.item.term}” entrou sem significado.`, 'Completar agora',
-      () => showItemForm(hit.cat, hit.item));
-  };
   document.getElementById('sel-unknown').addEventListener('click', () => {
-    const ph = needPhrase(); if (!ph) return;
+    const ph = needPhrase(); if (!ph || !requireTranslation(ph)) return;
     t.newWords = [...new Set([...(t.newWords || []), ph])];
-    const hit = addToDict(ph, false); saveLocal(); showText(); offerComplete(hit);
+    addToDict(ph, false); saveLocal(); showText();
+    showToast(`“${ph}” adicionada com tradução.`);
   });
   document.getElementById('sel-known').addEventListener('click', () => {
-    const ph = needPhrase(); if (!ph) return;
+    const ph = needPhrase(); if (!ph || !requireTranslation(ph)) return;
     addToDict(ph, true);
     t.userMarks = (t.userMarks || []).filter(m => m.toLowerCase() !== ph.toLowerCase());
+    t.highlights = textHighlights(t).filter(h =>
+      !(h.kind === 'word' && normMark(h.text) === normMark(ph)));
     saveLocal(); showText();
   });
   document.getElementById('sel-add-dict').addEventListener('click', () => {
-    const ph = needPhrase(); if (!ph) return;
+    const ph = needPhrase(); if (!ph || !requireTranslation(ph)) return;
     const hit = addToDict(ph, isLearned(ph));
     if (!hit.item.learned)
       t.newWords = [...new Set([...(t.newWords || []), ph])];
     saveLocal();
-    document.getElementById('sel-msg').textContent = `“${ph}” em ${hit.cat.title} ✓`;
-    offerComplete(hit);
+    showText();
+    showToast(`“${ph}” em ${hit.cat.title} ✓`);
   });
   document.getElementById('mark-btn').addEventListener('click', () => {
     const ph = needPhrase(); if (!ph) return;
-    t.userMarks = [...new Set([...(t.userMarks || []), ph])]; saveLocal(); showText();
+    if (textMarkMode === 'word' && ph.trim().split(/\s+/).length > 1) {
+      showToast('Modo Palavra: seleciona uma palavra só, ou troca para Frase.');
+      return;
+    }
+    if (textMarkMode === 'paragraph') {
+      const paraIdx = paras.findIndex(p => normMark(p).includes(normMark(ph)));
+      if (paraIdx < 0) { showToast('Não achei o parágrafo da seleção. Toca direto no parágrafo.'); return; }
+      toggleTextHighlight(t, 'paragraph', paras[paraIdx], paraIdx);
+    } else {
+      toggleTextHighlight(t, textMarkMode, ph);
+    }
+    showText();
+  });
+  /* toque no texto: com Destacar aberto, destaca; senão, ouve a frase */
+  const wordAtPoint = event => {
+    let node = null, offset = 0;
+    if (document.caretRangeFromPoint) {
+      const range = document.caretRangeFromPoint(event.clientX, event.clientY);
+      if (range) { node = range.startContainer; offset = range.startOffset; }
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(event.clientX, event.clientY);
+      if (pos) { node = pos.offsetNode; offset = pos.offset; }
+    }
+    if (!node || node.nodeType !== 3) return '';
+    const text = node.textContent;
+    const isWordChar = ch => /[\p{L}\p{N}'’-]/u.test(ch || '');
+    let start = offset, end = offset;
+    while (start > 0 && isWordChar(text[start - 1])) start--;
+    while (end < text.length && isWordChar(text[end])) end++;
+    return text.slice(start, end).replace(/^['’-]+|['’-]+$/g, '');
+  };
+  app.querySelectorAll('[data-sentence]').forEach(el => {
+    el.addEventListener('click', event => {
+      if (!textMarkOpen) { speakFrom(t, Number(el.dataset.sentence)); return; }
+      const paraIdx = Number(el.dataset.para);
+      if (textMarkMode === 'word') {
+        const word = wordAtPoint(event) || phrase().split(/\s+/)[0] || '';
+        if (!word) { showToast('Toca direto numa palavra para destacar.'); return; }
+        if (isLearned(word)) { showToast(`“${word}” já está aprendida e não fica grifada.`); return; }
+        toggleTextHighlight(t, 'word', word);
+      } else if (textMarkMode === 'phrase') {
+        toggleTextHighlight(t, 'phrase', el.textContent.trim());
+      } else {
+        toggleTextHighlight(t, 'paragraph', paras[paraIdx], paraIdx);
+      }
+      showText();
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!textMarkOpen) { speakFrom(t, Number(el.dataset.sentence)); return; }
+      const paraIdx = Number(el.dataset.para);
+      if (textMarkMode === 'paragraph')
+        toggleTextHighlight(t, 'paragraph', paras[paraIdx], paraIdx);
+      else if (textMarkMode === 'phrase')
+        toggleTextHighlight(t, 'phrase', el.textContent.trim());
+      else {
+        showToast('Modo Palavra: seleciona a palavra no texto e toca em Destacar seleção.');
+        return;
+      }
+      showText();
+    });
   });
   document.getElementById('mark-toggle').addEventListener('click', e => {
     const page = document.querySelector('.page');
@@ -2720,10 +3120,11 @@ function showText() {
     document.querySelector('.study-text')?.classList.toggle('hide-marks', hidden);
     e.currentTarget.classList.toggle('on', !hidden);
     e.currentTarget.title = hidden ? 'Mostrar etiquetas e grifos' : 'Ocultar etiquetas e grifos';
-    e.currentTarget.setAttribute('aria-pressed', String(!hidden)); // pressionado = tags visíveis
+    e.currentTarget.setAttribute('aria-pressed', String(!hidden));
     e.currentTarget.querySelector('span').textContent = hidden ? 'Tags' : 'Tags ✓';
   });
 }
+
 
 function sentencesOf(text) {
   return text.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g)?.map(s => s.trim()).filter(Boolean) || [text];
@@ -2744,9 +3145,10 @@ function speakFrom(t, sentenceIdx) {
     setPlayBtn('play', 'Ouvir');
     if (msg && ptime) ptime.textContent = msg;
   };
-  if (!nativeTts() && !('speechSynthesis' in window))
+  if (!useEleven() && !nativeTts() && !('speechSynthesis' in window))
     return resetPlayer('áudio não suportado neste aparelho');
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  stopEleven();
   try { window.AndroidLexico?.stopSpeak(); } catch { /* ok */ }
   if (player?.timer) clearInterval(player.timer);
   let doneChars = sentences.slice(0, sentenceIdx).join(' ').length;
@@ -2795,6 +3197,36 @@ function speakFrom(t, sentenceIdx) {
       const note = document.getElementById('voice-note');
       if (note) note.hidden = false;
     };
+    if (useEleven()) {
+      const gen = player.gen;
+      elevenSpeak(s, {
+        onDone: () => { if (player && player.gen === gen && !player.paused) advanceSentence(); },
+        onError: error => { elevenFallback(error); if (player && player.gen === gen) speakNextSystem(); }
+      }).catch(error => {
+        elevenFallback(error);
+        if (player && player.gen === gen && !player.paused) speakNextSystem();
+      });
+      return;
+    }
+    speakNextSystem();
+  };
+  const speakNextSystem = () => {
+    if (!player || player.sentenceIdx >= sentences.length) return;
+    const s = sentences[player.sentenceIdx];
+    const advanceSentence = () => {
+      clearInterval(player?.timer);
+      doneChars += s.length + 1;
+      if (player) { player.sentenceIdx++; speakNext(); }
+    };
+    const voiceError = () => {
+      resetPlayer('sem voz neste aparelho/navegador');
+      for (const id of ['play', 'restart', 'fwd']) {
+        const b = document.getElementById(id);
+        if (b) { b.disabled = true; b.title = 'Sem voz disponível neste aparelho/navegador'; }
+      }
+      const note = document.getElementById('voice-note');
+      if (note) note.hidden = false;
+    };
     if (nativeTts()) {
       const id = ++ttsSeq;
       player.ttsId = id;
@@ -2803,7 +3235,7 @@ function speakFrom(t, sentenceIdx) {
       };
       try {
         if (window.AndroidLexico.speakRate)
-          window.AndroidLexico.speakRate(id, s, DATA.languages[lang].speechLang, SETTINGS.audioRate, (lang === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn) || SETTINGS.voice || '');
+          window.AndroidLexico.speakRate(id, s, DATA.languages[lang].speechLang, SETTINGS.audioRate, chosenVoiceName(lang));
         else window.AndroidLexico.speak(id, s, DATA.languages[lang].speechLang);
       }
       catch { voiceError(); }
@@ -2811,10 +3243,11 @@ function speakFrom(t, sentenceIdx) {
     }
     const u = new SpeechSynthesisUtterance(s);
     u.lang = DATA.languages[lang].speechLang;
-    u.rate = SETTINGS.audioRate;
-    const voice = speechSynthesis.getVoices().find(v => v.name === (lang === 'ja' ? SETTINGS.voiceJa : SETTINGS.voiceEn))
+    u.rate = SETTINGS.audioRate; u.pitch = 1;
+    const voice = speechSynthesis.getVoices().find(v => v.name === chosenVoiceName(lang))
       || speechSynthesis.getVoices()
-        .find(v => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
+        .map(v => ({ v, score: voiceScore({ name: v.name, lang: v.lang, local: v.localService }, u.lang) }))
+        .filter(x => x.score >= 0).sort((a, b) => b.score - a.score)[0]?.v;
     if (voice) u.voice = voice;
     let ended = false;
     u.onend = () => { if (!ended) { ended = true; advanceSentence(); } };
@@ -2836,13 +3269,16 @@ function togglePlay(t) {
   if (player.paused) {
     player.paused = false;
     setPlayBtn('pause', 'Pausar');
-    if (nativeTts()) player.resumeSentence?.();       // nativo não pausa: relê a frase
-    else speechSynthesis.resume();
+    if (elevenAudio) elevenAudio.play().catch(() => player.resumeSentence?.());
+    else if (nativeTts() && !useEleven()) player.resumeSentence?.(); // nativo não pausa: relê a frase
+    else if ('speechSynthesis' in window && speechSynthesis.paused) speechSynthesis.resume();
+    else player.resumeSentence?.();
   } else {
     player.paused = true;
     setPlayBtn('play', 'Continuar');
-    if (nativeTts()) { try { window.AndroidLexico.stopSpeak(); } catch { /* ok */ } }
-    else speechSynthesis.pause();
+    if (elevenAudio) elevenAudio.pause();
+    else if (nativeTts()) { try { window.AndroidLexico.stopSpeak(); } catch { /* ok */ } }
+    else if ('speechSynthesis' in window) speechSynthesis.pause();
   }
 }
 

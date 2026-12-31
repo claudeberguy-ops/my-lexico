@@ -92,6 +92,10 @@
           errors.push(`Texto inválido em ${lk}.`);
         if (text?.newWords != null && !isTextList(text.newWords)) errors.push(`Palavras novas inválidas em ${text?.title || lk}.`);
         if (text?.userMarks != null && !isTextList(text.userMarks)) errors.push(`Marcações inválidas em ${text?.title || lk}.`);
+        if (text?.highlights != null && (!Array.isArray(text.highlights) || text.highlights.length > 2000 ||
+            text.highlights.some(h => !h || !['word', 'phrase', 'paragraph'].includes(h.kind) ||
+              !isText(h.text, 20000) || !h.text.trim())))
+          errors.push(`Destaques inválidos em ${text?.title || lk}.`);
         if (text?.id) {
           if (!isText(text.id, 200) || ids.has(text.id)) errors.push(`ID de texto duplicado ou inválido: ${text.id}.`);
           ids.add(text.id);

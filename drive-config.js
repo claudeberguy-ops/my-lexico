@@ -2,8 +2,8 @@
 /* Configuração pública do Google Drive direto.
    Client IDs OAuth são identificadores públicos, não senhas.
    Projeto Google Cloud: My Lexico (my-lexico), Drive API ativada.
-   OAuth External em Testing: somente usuários de teste autorizam e a
-   autorização pode expirar em 7 dias, exigindo reconectar.
+   OAuth External em Production. Android usa redirect reverso do client ID
+   (com.googleusercontent.apps.<id>:/oauth2redirect).
    Escopo usado pelo app: https://www.googleapis.com/auth/drive.file
    Pasta visível no Drive da pessoa: My Lexico. */
 window.MY_LEXICO_DRIVE_CONFIG = Object.freeze({
@@ -12,5 +12,5 @@ window.MY_LEXICO_DRIVE_CONFIG = Object.freeze({
   folderName: 'My Lexico',
   backupFileName: 'my-lexico-backup.json',
   scope: 'https://www.googleapis.com/auth/drive.file',
-  oauthStatus: 'testing'
+  oauthStatus: 'production'
 });

@@ -3,6 +3,38 @@
 Todas as versões do app ficam registradas aqui. A cada atualização,
 uma cópia da versão é guardada no GitHub (tag/release da versão).
 
+## v9.1.0 — 2026-12-30
+
+Correções manuscritas do Texto com áudio, preservando o layout editorial.
+
+- **Drive login**: corrigido o redirect Android para o esquema reverso do
+  client ID (`com.googleusercontent.apps.<id>:/oauth2redirect`), que é o
+  aceito pelo Google para cliente Android; o esquema do pacote gerava
+  `redirect_uri_mismatch`. Erros do Google agora mostram código acionável
+  (sem token), ficam registrados em Configurações/diagnóstico, o retorno
+  do login não se perde se a página recarregar e o OAuth é tratado como
+  Production nos textos.
+- **Texto com áudio**: título menor na lista e na tela; tradução abaixo da
+  palavra na lista lateral, fonte menor em vermelho (claro/escuro), com
+  “sem tradução ainda” quando não há; botão Marcar estudado com contorno;
+  player com botões menores.
+- **Destaque por escolha**: Palavra / Frase / Parágrafo — toca no trecho
+  para destacar, toca de novo ou usa a lista para remover; persiste na
+  base/backup; palavra aprendida não fica grifada.
+- **Tradução obrigatória**: adicionar palavra/expressão a partir do Texto
+  com áudio exige tradução PT (bloqueia, foca o campo e explica). Itens
+  antigos sem tradução continuam editáveis/importáveis.
+- **Áudio menos robótico**: padrão grátis escolhe a melhor voz
+  Google/sistema disponível (web e Android, com mecanismo Google TTS
+  preferido no APK). ElevenLabs opcional com chave/voice ID/modelo da
+  própria pessoa em Configurações > Áudio; chave só no aparelho, fora de
+  backup/exportação/Drive, com fallback claro para a voz do aparelho.
+  Google Cloud TTS não foi embutido: exigiria chave/faturamento do usuário;
+  a voz Google do aparelho é o padrão sem custo.
+- **Zerar tudo**: novo reset total sem snapshot nem arquivo residual —
+  limpa base local, configurações, revisão, histórico, tokens do Drive
+  neste aparelho e chave ElevenLabs; não apaga o arquivo remoto do Drive.
+
 ## v9.0.0 — 2026-12-30
 
 Profissionalização autorizada a partir da análise da v8, preservando

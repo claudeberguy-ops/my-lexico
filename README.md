@@ -110,7 +110,7 @@ Qualquer servidor estático serve (Live Server do VS Code, `npx serve`, GitHub P
 
 ## Versão
 
-Versão atual: **v8.0.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
+Versão atual: **v9.1.0** (2026-12-30). Histórico completo em [CHANGELOG.md](CHANGELOG.md); cada versão fica guardada no GitHub como tag/release.
 
 ## Novidades da v8.0
 
@@ -157,9 +157,9 @@ O Drive direto usa pasta visível **My Lexico**, escopo mínimo
 `drive.file`, sincronização manual por padrão e conflito com escolha
 manual. Os IDs públicos OAuth do projeto **My Lexico** estão em
 `drive-config.js` (client ID não é senha; nenhum client secret é usado).
-O OAuth está em **Testing**: somente contas autorizadas como usuárias
-de teste conectam e a autorização pode expirar em 7 dias, exigindo
-reconectar pela tela oficial do Google.
+O OAuth está em **Production**. No Android o retorno do login usa o
+esquema reverso do client ID, como o Google exige para cliente Android.
+Erros do Google aparecem com código acionável em Configurações.
 
 Página inicial: https://claudeberguy-ops.github.io/my-lexico/
 Privacidade: https://claudeberguy-ops.github.io/my-lexico/privacy.html
@@ -181,3 +181,19 @@ npm test
 
 A CI em `.github/workflows/ci.yml` roda sintaxe, testes do núcleo,
 testes estáticos, validação JSON e varredura básica de segredos.
+
+
+## v9.1.0 — Texto com áudio
+
+- Título do Texto com áudio menor; tradução vermelha menor abaixo de cada
+  palavra na lista lateral; Marcar estudado com contorno; player menor.
+- Destaque por **palavra, frase ou parágrafo** (toca para destacar/remover),
+  persistido na base e no backup.
+- Adicionar do texto exige **tradução PT**.
+- Voz padrão: melhor voz Google/sistema do aparelho. **ElevenLabs**
+  opcional em Configurações > Áudio com chave da própria pessoa (só no
+  aparelho, fora de backup/Drive; pode usar crédito da conta dela).
+  Google Cloud TTS não é embutido porque exigiria chave e faturamento
+  próprios; a voz Google do aparelho é o padrão sem custo.
+- **Zerar tudo** em Configurações > Zona de risco limpa o aparelho sem
+  snapshot/arquivo residual e sem apagar o backup remoto do Drive.

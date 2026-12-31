@@ -50,9 +50,18 @@
   pessoa ligar essa opção. Em conflito, o app não sobrescreve silenciosamente:
   ele pede uma escolha. Desconectar remove o acesso neste aparelho e não apaga
   o arquivo já salvo no Drive.</p>
-  <p>Enquanto o OAuth estiver em teste, somente contas autorizadas como
-  usuárias de teste conseguem conectar, e a autorização pode expirar,
-  exigindo reconectar pela tela oficial do Google.</p>
+  <p>O login OAuth está publicado (Production). Se a autorização expirar
+  ou for revogada, o app pede para reconectar pela tela oficial do Google
+  e mostra o código do erro, sem expor token.</p>
+
+  <h2>Áudio e ElevenLabs opcional</h2>
+  <p>Por padrão, a voz é a do próprio aparelho/navegador (preferindo a voz
+  Google quando existe), sem enviar o texto para fora. Se a pessoa escolher
+  ElevenLabs em Configurações &gt; Áudio e colar a própria chave, o trecho
+  lido é enviado à ElevenLabs para gerar o áudio, usando a conta e o
+  crédito dela. A chave fica só no aparelho: não entra em backup,
+  exportação, Google Drive nem no código publicado. Remover a chave ou
+  zerar tudo apaga essa chave do aparelho.</p>
 
   <h2>O que o app não faz</h2>
   <ul>
@@ -72,7 +81,7 @@
   <h2>Contato</h2>
   <p>Projeto pessoal de Berg. Página inicial:
   <a href="https://claudeberguy-ops.github.io/my-lexico/">claudeberguy-ops.github.io/my-lexico</a>.</p>
-  <p><small>Última atualização: 30 de dezembro de 2026.</small></p>
+  <p><small>Última atualização: 30 de dezembro de 2026 (v9.1.0).</small></p>
 </main>
 </body>
 </html>

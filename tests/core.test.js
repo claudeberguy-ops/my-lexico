@@ -52,10 +52,20 @@ assert.ok(Core.reviewInterval('good', 2) >= 3);
 assert.ok(Core.reviewInterval('easy', 4) > Core.reviewInterval('hard', 4));
 
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-assert.match(app, /APP_VERSION = '9\.0\.0'/);
+assert.match(app, /APP_VERSION = '9\.1\.0'/);
 assert.ok(!app.includes('innerHTML = item.term'), 'não injeta termo cru');
 const driveConfig = fs.readFileSync(path.join(__dirname, '..', 'drive-config.js'), 'utf8');
 assert.match(driveConfig, /drive\.file/);
 const published = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data.json'), 'utf8'));
 assert.deepEqual(Core.validateData(Core.ensureIds(published)), []);
 console.log('core tests ok');
+
+const withMarks = Core.ensureIds(base());
+withMarks.languages.en.texts[0].highlights = [
+  { id: 'h1', kind: 'word', text: 'realm' },
+  { id: 'h2', kind: 'phrase', text: 'Welcome to the realm.' },
+  { id: 'h3', kind: 'paragraph', text: 'Welcome to the realm.', paraIdx: 0 },
+];
+assert.deepEqual(Core.validateData(withMarks), []);
+withMarks.languages.en.texts[0].highlights.push({ kind: 'bogus', text: 'x' });
+assert.ok(Core.validateData(withMarks).length > 0, 'destaque inválido é recusado');
